@@ -64,13 +64,6 @@
             "keywords": ["thong tin ca nhan", "tong quan", "tai khoan da duoc cap", "tk", "mac dinh", "mat khau", "mk", "365 ms microsoft gmail email sinh vien mail dang nhap"]
         },
         {
-            "title": "Bảo hiểm y tế",
-            "sub": "Tổng quan > Hồ sơ cá nhân",
-            "href": "/sinh-vien/ho-so",
-            "tabMatch": "BHYT",
-            "keywords": ["thong tin ca nhan", "tong quan", "bao hiem y te", "bao hiem tai nan", "bhtn", "bhyt"]
-        },
-        {
             "title": "Thời khóa biểu theo ĐKHP",
             "sub": "Học vụ > Thời khóa biểu",
             "href": "/sinh-vien/tkb",
@@ -223,13 +216,6 @@
             "href": "/sinh-vien/dang-vien",
             "tabMatch": null,
             "keywords": "khac"
-        },
-        {
-            "title": "Khảo sát",
-            "sub": "Khác",
-            "href": "/sinh-vien/khao-sat",
-            "tabMatch": null,
-            "keywords": ["khac", "ho tro", "helpdesk", "help", "ticket"]
         },
         {
             "title": "Yêu cầu hỗ trợ",

@@ -10,6 +10,50 @@
   --col-pri-nav: var(--col-pri-box);
   --col-sec-nav: var(--col-sec-box);
   --col-out-nav: var(--col-out-box);
+  
+  /* Titlebar */
+  --col-titlebar-bg: var(--col-pri-nav);
+  --col-titlebar-border: var(--col-out-nav);
+  --shadow-titlebar: var(--shadow-nav);
+  --col-titlebar-text: var(--col-head-text);
+  --filter-titlebar-icon: none;
+
+  /* Titlebar Buttons & Window Controls */
+  --col-titlebar-btn-bg: transparent;
+  --col-titlebar-btn-text: var(--col-sec-text);
+  --col-titlebar-btn-hover-bg: color-mix(in srgb, var(--col-head-text) 10%, transparent);
+  --col-titlebar-btn-hover-text: var(--col-head-text);
+  --col-titlebar-btn-active-bg: color-mix(in srgb, var(--col-head-text) 16%, transparent);
+  --col-titlebar-btn-active-text: var(--col-hi-text);
+  --col-titlebar-btn-toggled: var(--col-accent);
+  --col-titlebar-overlay-symbol: var(--col-titlebar-btn-text);
+
+  /* Titlebar Search Bar */
+  --col-titlebar-search-bg: transparent;
+  --col-titlebar-search-hover-bg: color-mix(in srgb, var(--col-head-text) 10%, transparent);
+  --col-titlebar-search-focus-bg: color-mix(in srgb, var(--col-head-text) 14%, transparent);
+  --col-titlebar-search-text: var(--col-sec-text);
+  --col-titlebar-search-hover-text: var(--col-head-text);
+  --col-titlebar-search-focus-text: var(--col-hi-text);
+  --col-titlebar-search-placeholder: var(--col-sec-text);
+  --col-titlebar-search-icon: var(--col-sec-text);
+  --col-titlebar-search-focus-accent: var(--col-accent);
+
+  /* Titlebar Dropdowns & Menus */
+  --col-titlebar-menu-bg: var(--col-pri-nav);
+  --col-titlebar-menu-sec-bg: var(--col-sec-nav);
+  --col-titlebar-menu-border: var(--col-out-nav);
+  --shadow-titlebar-menu: var(--shadow-dropdown);
+  --col-titlebar-menu-text: var(--col-sec-text);
+  --col-titlebar-menu-hi-text: var(--col-hi-text);
+  --col-titlebar-menu-hover-bg: color-mix(in srgb, var(--col-head-text) 10%, transparent);
+  --col-titlebar-menu-hover-text: var(--col-head-text);
+  --col-titlebar-menu-active-bg: color-mix(in srgb, var(--col-head-text) 16%, transparent);
+  --col-titlebar-menu-active-text: var(--col-hi-text);
+  --col-titlebar-menu-accent: var(--col-accent);
+  --col-titlebar-menu-danger: var(--col-danger);
+  --col-titlebar-menu-danger-hover-bg: color-mix(in srgb, var(--col-danger) 12%, transparent);
+  --col-titlebar-menu-danger-active-bg: color-mix(in srgb, var(--col-danger) 18%, transparent);
 
   /* Shortcut Widgets */
   --col-pri-widget: var(--col-sec-box);
@@ -29,9 +73,9 @@
 
   /* Notification / Announcement Card */
   --col-pri-notification: rgba(245, 158, 11, 0.12);
-  --col-out-notification: rgba(245, 158, 11, 0.4);
+  --col-out-notification: rgba(245, 159, 11, 0.27);
   --col-accent-notification: #fbbf24;
-  --col-text-notification: var(--col-pri-text);
+  --col-text-notification: var(--col-accent-notification);
 
   /* Drop Shadows */
   --shadow-dropdown: 0 10px 28px rgba(0, 0, 0, 0.45);
@@ -46,15 +90,59 @@
 
 [data-theme="light"] {
   /* Base colors */
-  --col-pri-bg: #e4ebf1;
+  --col-pri-bg: #e9f0f6;
   --col-pri-box: #ffffff;
-  --col-sec-box: #e3e9f4;
+  --col-sec-box: #f2f7ff;
   --col-out-box: #cbd5e2;
 
   /* Navigation & Header */
   --col-pri-nav: var(--col-pri-box);
   --col-sec-nav: var(--col-sec-box);
   --col-out-nav: var(--col-out-box);
+
+  /* Titlebar */
+  --col-titlebar-bg: var(--col-pri-nav);
+  --col-titlebar-border: var(--col-out-nav);
+  --shadow-titlebar: var(--shadow-nav);
+  --col-titlebar-text: var(--col-head-text);
+  --filter-titlebar-icon: invert(100%);
+
+  /* Titlebar Buttons & Window Controls */
+  --col-titlebar-btn-bg: transparent;
+  --col-titlebar-btn-text: var(--col-sec-text);
+  --col-titlebar-btn-hover-bg: color-mix(in srgb, var(--col-head-text) 10%, transparent);
+  --col-titlebar-btn-hover-text: var(--col-head-text);
+  --col-titlebar-btn-active-bg: color-mix(in srgb, var(--col-head-text) 16%, transparent);
+  --col-titlebar-btn-active-text: var(--col-hi-text);
+  --col-titlebar-btn-toggled: var(--col-accent);
+  --col-titlebar-overlay-symbol: var(--col-titlebar-btn-text);
+
+  /* Titlebar Search Bar */
+  --col-titlebar-search-bg: transparent;
+  --col-titlebar-search-hover-bg: color-mix(in srgb, var(--col-head-text) 10%, transparent);
+  --col-titlebar-search-focus-bg: color-mix(in srgb, var(--col-head-text) 14%, transparent);
+  --col-titlebar-search-text: var(--col-sec-text);
+  --col-titlebar-search-hover-text: var(--col-head-text);
+  --col-titlebar-search-focus-text: var(--col-hi-text);
+  --col-titlebar-search-placeholder: var(--col-sec-text);
+  --col-titlebar-search-icon: var(--col-sec-text);
+  --col-titlebar-search-focus-accent: var(--col-accent);
+
+  /* Titlebar Dropdowns & Menus */
+  --col-titlebar-menu-bg: var(--col-pri-nav);
+  --col-titlebar-menu-sec-bg: var(--col-sec-nav);
+  --col-titlebar-menu-border: var(--col-out-nav);
+  --shadow-titlebar-menu: var(--shadow-dropdown);
+  --col-titlebar-menu-text: var(--col-sec-text);
+  --col-titlebar-menu-hi-text: var(--col-hi-text);
+  --col-titlebar-menu-hover-bg: color-mix(in srgb, var(--col-head-text) 10%, transparent);
+  --col-titlebar-menu-hover-text: var(--col-head-text);
+  --col-titlebar-menu-active-bg: color-mix(in srgb, var(--col-head-text) 16%, transparent);
+  --col-titlebar-menu-active-text: var(--col-hi-text);
+  --col-titlebar-menu-accent: var(--col-accent);
+  --col-titlebar-menu-danger: var(--col-danger);
+  --col-titlebar-menu-danger-hover-bg: color-mix(in srgb, var(--col-danger) 12%, transparent);
+  --col-titlebar-menu-danger-active-bg: color-mix(in srgb, var(--col-danger) 18%, transparent);
 
   /* Shortcut Widgets */
   --col-pri-widget: var(--col-sec-box);
@@ -89,18 +177,7 @@
   --col-accent-scroll: var(--col-out-box);
 }
 
-/*
-for loading custom images without changing html structures
-
--moz-box-sizing: border-box;
-box-sizing: border-box;
-background: url(insert_url) no-repeat;
-width: 220px;
-height: 220px;
-padding-left: 220px; /* same as width
-*/
-
 /* Titlebar icon */
-[data-theme="light"] #cd-titlebar-icon {
-  filter: invert(100%);
+#cd-titlebar-icon {
+  filter: var(--filter-titlebar-icon, none);
 }

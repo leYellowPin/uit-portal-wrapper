@@ -609,9 +609,10 @@ function getGlobalTitlebarCss() {
       left: 0 !important;
       right: 0 !important;
       height: 36px !important;
-      background-color: var(--col-pri-nav, #161b22) !important;
-      border-bottom: 1px solid var(--col-out-nav, #30363d) !important;
-      color: var(--col-head-text, #f0f6fc) !important;
+      background-color: var(--col-titlebar-bg, var(--col-pri-nav, #161b22)) !important;
+      border-bottom: 1px solid var(--col-titlebar-border, var(--col-out-nav, #30363d)) !important;
+      box-shadow: var(--shadow-titlebar, var(--shadow-nav, none)) !important;
+      color: var(--col-titlebar-text, var(--col-head-text, #f0f6fc)) !important;
       display: grid !important;
       grid-template-columns: 1fr auto 1fr !important;
       align-items: center !important;
@@ -638,13 +639,14 @@ function getGlobalTitlebarCss() {
       height: 18px !important;
       object-fit: contain !important;
       flex-shrink: 0 !important;
+      filter: var(--filter-titlebar-icon, none) !important;
     }
 
     #cd-titlebar-title {
       font-size: 0.82rem !important;
       font-weight: 600 !important;
       letter-spacing: 0.2px !important;
-      color: var(--col-head-text, #f0f6fc) !important;
+      color: var(--col-titlebar-text, var(--col-head-text, #f0f6fc)) !important;
       white-space: nowrap !important;
       overflow: hidden !important;
       text-overflow: ellipsis !important;
@@ -665,7 +667,7 @@ function getGlobalTitlebarCss() {
     .cd-titlebar-btn {
       width: 46px !important;
       height: 100% !important;
-      background: transparent !important;
+      background-color: var(--col-titlebar-btn-bg, transparent) !important;
       border: none !important;
       border-radius: 0 !important;
       outline: none !important;
@@ -676,7 +678,7 @@ function getGlobalTitlebarCss() {
       align-items: center !important;
       justify-content: center !important;
       flex-shrink: 0 !important;
-      color: var(--col-sec-text, #8b949e) !important;
+      color: var(--col-titlebar-btn-text, var(--col-sec-text, #8b949e)) !important;
       cursor: pointer !important;
       transition: background-color 0.15s ease, color 0.15s ease !important;
       -webkit-app-region: no-drag !important;
@@ -692,14 +694,14 @@ function getGlobalTitlebarCss() {
     }
 
     .cd-titlebar-btn:hover {
-      background-color: color-mix(in srgb, var(--col-head-text, #f0f6fc) 10%, transparent) !important;
+      background-color: var(--col-titlebar-btn-hover-bg, color-mix(in srgb, var(--col-head-text, #f0f6fc) 10%, transparent)) !important;
       border: none !important;
-      color: var(--col-head-text, #f0f6fc) !important;
+      color: var(--col-titlebar-btn-hover-text, var(--col-head-text, #f0f6fc)) !important;
     }
 
     .cd-titlebar-btn:active {
-      background-color: color-mix(in srgb, var(--col-head-text, #f0f6fc) 16%, transparent) !important;
-      color: var(--col-hi-text, #ffffff) !important;
+      background-color: var(--col-titlebar-btn-active-bg, color-mix(in srgb, var(--col-head-text, #f0f6fc) 16%, transparent)) !important;
+      color: var(--col-titlebar-btn-active-text, var(--col-hi-text, #ffffff)) !important;
     }
 
     html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-theme-menu-wrap,

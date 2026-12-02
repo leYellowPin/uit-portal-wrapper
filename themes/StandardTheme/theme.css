@@ -2,6 +2,10 @@
    STANDARD THEME - 5mKh04
    ========================================================================== */
 
+:root{
+  --blur-size: 6px;
+}
+
 :root,
 [data-theme="dark"] {
   /* Base colors */
@@ -10,10 +14,57 @@
   --col-sec-box: #101624;
   --col-out-box: #1e283a;
 
+  /* Background */
+  --bg-url: url("./assets/low-poly-grid-dark.svg");
+
   /* Navigation & Header */
   --col-pri-nav: #080b12;
   --col-sec-nav: #111827;
   --col-out-nav: #1e283a;
+
+  /* Titlebar */
+  --col-titlebar-bg: var(--col-pri-nav);
+  --col-titlebar-border: var(--col-out-nav);
+  --shadow-titlebar: var(--shadow-nav);
+  --col-titlebar-text: var(--col-head-text);
+  --filter-titlebar-icon: none;
+
+  /* Titlebar Buttons & Window Controls */
+  --col-titlebar-btn-bg: transparent;
+  --col-titlebar-btn-text: var(--col-sec-text);
+  --col-titlebar-btn-hover-bg: color-mix(in srgb, var(--col-head-text) 10%, transparent);
+  --col-titlebar-btn-hover-text: var(--col-head-text);
+  --col-titlebar-btn-active-bg: color-mix(in srgb, var(--col-head-text) 16%, transparent);
+  --col-titlebar-btn-active-text: var(--col-hi-text);
+  --col-titlebar-btn-toggled: var(--col-accent);
+  --col-titlebar-overlay-symbol: var(--col-titlebar-btn-text);
+
+  /* Titlebar Search Bar */
+  --col-titlebar-search-bg: transparent;
+  --col-titlebar-search-hover-bg: color-mix(in srgb, var(--col-head-text) 10%, transparent);
+  --col-titlebar-search-focus-bg: color-mix(in srgb, var(--col-head-text) 14%, transparent);
+  --col-titlebar-search-text: var(--col-sec-text);
+  --col-titlebar-search-hover-text: var(--col-head-text);
+  --col-titlebar-search-focus-text: var(--col-hi-text);
+  --col-titlebar-search-placeholder: var(--col-sec-text);
+  --col-titlebar-search-icon: var(--col-sec-text);
+  --col-titlebar-search-focus-accent: var(--col-accent);
+
+  /* Titlebar Dropdowns & Menus */
+  --col-titlebar-menu-bg: var(--col-pri-nav);
+  --col-titlebar-menu-sec-bg: var(--col-sec-nav);
+  --col-titlebar-menu-border: var(--col-out-nav);
+  --shadow-titlebar-menu: var(--shadow-dropdown);
+  --col-titlebar-menu-text: var(--col-sec-text);
+  --col-titlebar-menu-hi-text: var(--col-hi-text);
+  --col-titlebar-menu-hover-bg: color-mix(in srgb, var(--col-head-text) 10%, transparent);
+  --col-titlebar-menu-hover-text: var(--col-head-text);
+  --col-titlebar-menu-active-bg: color-mix(in srgb, var(--col-head-text) 16%, transparent);
+  --col-titlebar-menu-active-text: var(--col-hi-text);
+  --col-titlebar-menu-accent: var(--col-accent);
+  --col-titlebar-menu-danger: var(--col-danger);
+  --col-titlebar-menu-danger-hover-bg: color-mix(in srgb, var(--col-danger) 12%, transparent);
+  --col-titlebar-menu-danger-active-bg: color-mix(in srgb, var(--col-danger) 18%, transparent);
 
   /* Shortcut Widgets */
   --col-pri-widget: #0f1522;
@@ -48,7 +99,7 @@
   --col-accent-scroll: #1e283a;
 
   /* Profile Banner & Watermark Tokens */
-  --banner-bg: linear-gradient(20deg, #02c4f51a 0%, #131f3803 50%, #ce0eec2e 200%), url("./assets/low-poly-grid-dark.svg");
+  --banner-bg: linear-gradient(20deg, #02c4f51a 0%, #131f3803 50%, #ce0eec2e 200%), var(--bg-url);
   --banner-avatar-border: rgba(255, 255, 255, 0.16);
   --banner-pill-bg: rgba(10, 14, 23, 0.55);
   --banner-pill-border: rgba(123, 137, 160, 0.35);
@@ -65,14 +116,62 @@
 [data-theme="light"] {
   /* Base colors */
   --col-pri-bg: #eef3f8;
-  --col-pri-box: #ffffff;
+  --col-pri-box: #fafcff;
   --col-sec-box: #f4f7fb;
   --col-out-box: #d4dfec;
 
   /* Navigation & Header */
   --col-pri-nav: #f8fafd;
-  --col-sec-nav: #e9eff7;
+  --col-sec-nav: #e3efff;
   --col-out-nav: #d4dfec;
+
+  /* Background */
+  --bg-url: url("./assets/stacked-waves-light.svg");
+  --bg-banner-url: url("./assets/low-poly-grid-light.svg");
+
+  /* Titlebar */
+  --col-titlebar-bg: var(--col-pri-nav);
+  --col-titlebar-border: var(--col-out-nav);
+  --shadow-titlebar: var(--shadow-nav);
+  --col-titlebar-text: var(--col-head-text);
+  --filter-titlebar-icon: invert(100%);
+
+  /* Titlebar Buttons & Window Controls */
+  --col-titlebar-btn-bg: transparent;
+  --col-titlebar-btn-text: var(--col-sec-text);
+  --col-titlebar-btn-hover-bg: color-mix(in srgb, var(--col-head-text) 10%, transparent);
+  --col-titlebar-btn-hover-text: var(--col-head-text);
+  --col-titlebar-btn-active-bg: color-mix(in srgb, var(--col-head-text) 16%, transparent);
+  --col-titlebar-btn-active-text: var(--col-hi-text);
+  --col-titlebar-btn-toggled: var(--col-accent);
+  --col-titlebar-overlay-symbol: var(--col-titlebar-btn-text);
+
+  /* Titlebar Search Bar */
+  --col-titlebar-search-bg: transparent;
+  --col-titlebar-search-hover-bg: color-mix(in srgb, var(--col-head-text) 10%, transparent);
+  --col-titlebar-search-focus-bg: color-mix(in srgb, var(--col-head-text) 14%, transparent);
+  --col-titlebar-search-text: var(--col-sec-text);
+  --col-titlebar-search-hover-text: var(--col-head-text);
+  --col-titlebar-search-focus-text: var(--col-hi-text);
+  --col-titlebar-search-placeholder: var(--col-sec-text);
+  --col-titlebar-search-icon: var(--col-sec-text);
+  --col-titlebar-search-focus-accent: var(--col-accent);
+
+  /* Titlebar Dropdowns & Menus */
+  --col-titlebar-menu-bg: var(--col-pri-nav);
+  --col-titlebar-menu-sec-bg: var(--col-sec-nav);
+  --col-titlebar-menu-border: var(--col-out-nav);
+  --shadow-titlebar-menu: var(--shadow-dropdown);
+  --col-titlebar-menu-text: var(--col-sec-text);
+  --col-titlebar-menu-hi-text: var(--col-hi-text);
+  --col-titlebar-menu-hover-bg: color-mix(in srgb, var(--col-head-text) 10%, transparent);
+  --col-titlebar-menu-hover-text: var(--col-head-text);
+  --col-titlebar-menu-active-bg: color-mix(in srgb, var(--col-head-text) 16%, transparent);
+  --col-titlebar-menu-active-text: var(--col-hi-text);
+  --col-titlebar-menu-accent: var(--col-accent);
+  --col-titlebar-menu-danger: var(--col-danger);
+  --col-titlebar-menu-danger-hover-bg: color-mix(in srgb, var(--col-danger) 12%, transparent);
+  --col-titlebar-menu-danger-active-bg: color-mix(in srgb, var(--col-danger) 18%, transparent);
 
   /* Shortcut Widgets */
   --col-pri-widget: #f4f7fb;
@@ -80,7 +179,7 @@
 
   /* Typography */
   --col-pri-text: #1e293b;
-  --col-sec-text: #5b6b82;
+  --col-sec-text: #2c3540;
   --col-head-text: #0f172a;
   --col-hi-text: #020617;
 
@@ -107,7 +206,7 @@
   --col-accent-scroll: #c5d3e3;
 
   /* Profile Banner & Watermark Tokens */
-  --banner-bg: linear-gradient(20deg, #02c4f523 0%, #b8c4e003 50%, #ec0ed242 200%), url("./assets/low-poly-grid-light.svg");
+  --banner-bg: linear-gradient(20deg, #02c4f523 0%, #dae5ff22 50%, #ec0ed242 200%), var(--bg-banner-url);
   --banner-avatar-border: rgba(15, 23, 42, 0.14);
   --banner-pill-bg: rgba(255, 255, 255, 0.78);
   --banner-pill-border: rgba(100, 116, 139, 0.32);
@@ -136,13 +235,13 @@
 
 [data-theme="dark"] #cd-trang-chu-view, 
 [data-theme="dark"] #main-content {
-  background-image: url("./assets/low-poly-grid-dark.svg");
+  background-image: var(--bg-url);
   background-size: cover;
   background-attachment: fixed;
 }
 [data-theme="light"] #cd-trang-chu-view, 
 [data-theme="light"] #main-content {
-  background-image: url("./assets/stacked-waves-light.svg");
+  background-image: var(--bg-url);
   background-size: cover;
   background-attachment: fixed;
 }
@@ -161,9 +260,8 @@ body.with-custom-shell li
   font-family: "_mono" !important;
 }
 
-/* Titlebar icon */
-[data-theme="light"] #cd-titlebar-icon {
-  filter: invert(100%);
+#text-amber-900 {
+	color: red;
 }
 
 /* 1. Shell dropdowns and search results (shell.css) */
@@ -175,9 +273,9 @@ body.with-custom-shell li
 }
 
 #cd-search-results {
-  background-color: var(--col-pri-nav) !important;
-  border: 1px solid var(--col-out-nav) !important;
-  box-shadow: var(--shadow-dropdown) !important;
+  background-color: var(--col-titlebar-menu-bg) !important;
+  border: 1px solid var(--col-titlebar-menu-border) !important;
+  box-shadow: var(--shadow-titlebar-menu) !important;
 }
 
 /* 2. Top Profile & Overview Unified Frame (trang-chu.css) */
@@ -374,4 +472,51 @@ body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titleba
 body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar) textarea,
 body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar) button {
   border-radius: 0 !important;
+}
+
+/* ==========================================================================
+   OPTIONAL: See-Through Sidebar
+   ========================================================================== */
+
+[data-theme="dark"] body.with-custom-shell > div.flex.min-h-screen {
+  background-image: var(--bg-url) !important;
+  background-size: cover !important;
+  background-attachment: fixed !important;
+  outline: 1px solid var(--col-out-nav);
+}
+
+[data-theme="light"] body.with-custom-shell > div.flex.min-h-screen {
+  background-image: var(--bg-url) !important;
+  background-size: cover !important;
+  background-attachment: fixed !important;
+  outline: 1px solid var(--col-out-nav);
+}
+
+[data-theme="dark"] #cd-trang-chu-view,
+[data-theme="dark"] #main-content,
+[data-theme="light"] #cd-trang-chu-view,
+[data-theme="light"] #main-content {
+  background-color: transparent !important;
+}
+
+#cd-sidebar::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: -1;
+
+  display: block;
+  background-image: var(--bg-url, none) !important;
+  background-size: cover !important;
+  background-attachment: fixed !important;
+  width: 100%;
+  height: 100%;
+
+  -webkit-filter: blur(var(--blur-size));
+  -moz-filter: blur(var(--blur-size));
+  -o-filter: blur(var(--blur-size));
+  -ms-filter: blur(var(--blur-size));
+  filter: blur(var(--blur-size));
 }

@@ -189,7 +189,7 @@
       probe.id = 'cd-overlay-color-probe';
       probe.setAttribute('aria-hidden', 'true');
       probe.style.cssText =
-        'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;color:var(--col-sec-text, #8b949e) !important;';
+        'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;color:var(--col-titlebar-overlay-symbol, var(--col-titlebar-btn-text, var(--col-sec-text, #8b949e))) !important;';
       titlebar.appendChild(probe);
     }
 
