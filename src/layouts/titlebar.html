@@ -113,22 +113,27 @@
         <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
       </svg>
     </button>
-    <div id="cd-account-menu-wrap">
+    <div id="cd-more-menu-wrap">
       <button
         type="button"
-        id="cd-account-menu-btn"
+        id="cd-more-menu-btn"
         class="cd-titlebar-btn"
-        title="Quản lý tài khoản"
-        aria-label="Quản lý tài khoản"
+        title="Tùy chọn & Cài đặt"
+        aria-label="Tùy chọn & Cài đặt"
         aria-haspopup="true"
         aria-expanded="false"
       >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-          <circle cx="12" cy="7" r="4"/>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="12" cy="5" r="1.9"/>
+          <circle cx="12" cy="12" r="1.9"/>
+          <circle cx="12" cy="19" r="1.9"/>
         </svg>
       </button>
-      <div id="cd-account-dropdown" class="cd-titlebar-dropdown" hidden>
+      <div id="cd-more-dropdown" class="cd-titlebar-dropdown" hidden>
+        <button type="button" id="cd-open-config-btn" class="cd-titlebar-menu-item">
+          Cài đặt
+        </button>
+        <div class="cd-titlebar-menu-sep" role="separator"></div>
         <button type="button" id="cd-change-password-btn" class="cd-titlebar-menu-item">
           Đổi mật khẩu
         </button>

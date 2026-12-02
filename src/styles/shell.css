@@ -282,7 +282,7 @@ html.uit-webview-active #cd-search-toggle-btn {
 
 /* Titlebar Dropdown Menus */
 #cd-theme-menu-wrap,
-#cd-account-menu-wrap {
+#cd-more-menu-wrap {
   position: relative !important;
   height: 100% !important;
   display: inline-flex !important;
@@ -291,7 +291,7 @@ html.uit-webview-active #cd-search-toggle-btn {
 }
 
 .cd-titlebar-dropdown,
-#cd-account-dropdown {
+#cd-more-dropdown {
   position: absolute !important;
   top: 100% !important;
   right: 0 !important;
@@ -329,7 +329,7 @@ html.uit-webview-active #cd-search-toggle-btn {
 
 .cd-titlebar-dropdown[hidden],
 #cd-theme-dropdown[hidden],
-#cd-account-dropdown[hidden] {
+#cd-more-dropdown[hidden] {
   display: none !important;
 }
 
@@ -568,7 +568,7 @@ body.cd-sidebar-hidden #cd-toggle-sidebar-btn {
 }
 
 html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-theme-menu-wrap,
-html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-account-menu-wrap,
+html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-more-menu-wrap,
 html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-toggle-sidebar-btn,
 html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-search-wrap,
 html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-search-toggle-btn,

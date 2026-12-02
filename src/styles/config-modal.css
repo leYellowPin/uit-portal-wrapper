@@ -1,0 +1,540 @@
+/* Titlebar dropdown separator */
+.cd-titlebar-menu-sep {
+  height: 1px !important;
+  background-color: var(--col-titlebar-menu-border, var(--col-out-nav)) !important;
+  margin: 0 !important;
+}
+
+/* Disable titlebar search while config modal is open */
+html.uit-config-modal-open #cd-search-wrap,
+html.uit-config-modal-open #cd-search-toggle-btn {
+  display: none !important;
+}
+
+/* Modal Backdrop & Shell */
+.cd-config-overlay {
+  position: fixed !important;
+  top: 36px !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  background-color: rgba(0, 0, 0, 0.72) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 24px !important;
+  z-index: 2147483645 !important;
+  box-sizing: border-box !important;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif !important;
+}
+
+.cd-config-overlay[hidden] {
+  display: none !important;
+}
+
+.cd-config-modal {
+  width: min(880px, 100%) !important;
+  height: min(620px, calc(100vh - 84px)) !important;
+  background-color: var(--col-pri-bg) !important;
+  border: 1px solid var(--col-out-box) !important;
+  border-radius: 12px !important;
+  display: flex !important;
+  overflow: hidden !important;
+  color: var(--col-pri-text) !important;
+  contain: layout paint !important;
+  user-select: none;
+  -moz-user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Left Category Rail */
+.cd-config-sidebar {
+  width: 220px !important;
+  flex-shrink: 0 !important;
+  background-color: var(--col-pri-nav) !important;
+  border-right: 1px solid var(--col-out-nav) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 20px 12px !important;
+  box-sizing: border-box !important;
+  user-select: none !important;
+}
+
+.cd-config-sidebar-header {
+  padding: 0 10px 12px 10px !important;
+}
+
+.cd-config-sidebar-title {
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.6px !important;
+  color: var(--col-sec-text) !important;
+  text-transform: uppercase !important;
+}
+
+.cd-config-nav {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 3px !important;
+}
+
+.cd-config-tab {
+  width: 100% !important;
+  text-align: left !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 6px !important;
+  padding: 8px 12px !important;
+  font-size: 0.86rem !important;
+  font-weight: 500 !important;
+  color: var(--col-sec-text) !important;
+  cursor: pointer !important;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+
+.cd-config-tab:hover {
+  background-color: color-mix(in srgb, var(--col-head-text) 8%, transparent) !important;
+  color: var(--col-head-text) !important;
+}
+
+.cd-config-tab.is-active {
+  background-color: var(--col-sec-nav) !important;
+  color: var(--col-hi-text) !important;
+  font-weight: 600 !important;
+}
+
+/* Right Scrollable Pane & Sticky Close Rail */
+.cd-config-main {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  background-color: var(--col-pri-bg) !important;
+  contain: layout paint !important;
+}
+
+.cd-config-content {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  padding: 26px 20px 48px 28px !important;
+  box-sizing: border-box !important;
+}
+
+.cd-config-section {
+  padding-bottom: 24px !important;
+  margin-bottom: 24px !important;
+  border-bottom: 1px solid var(--col-out-box) !important;
+}
+
+.cd-config-section:last-child {
+  border-bottom: none !important;
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+.cd-config-section-title {
+  margin: 0 0 16px 0 !important;
+  font-size: 1.05rem !important;
+  font-weight: 700 !important;
+  color: var(--col-head-text) !important;
+}
+
+.cd-config-item {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 18px !important;
+  padding: 12px 0 !important;
+}
+
+.cd-config-item-info {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+.cd-config-item-label {
+  display: block !important;
+  font-size: 0.9rem !important;
+  font-weight: 600 !important;
+  color: var(--col-head-text) !important;
+  cursor: pointer !important;
+}
+
+.cd-config-item-desc {
+  margin: 4px 0 0 0 !important;
+  font-size: 0.8rem !important;
+  line-height: 1.45 !important;
+  color: var(--col-sec-text) !important;
+}
+
+/* Subpanel for Semi-Anonymous Profile Overrides */
+.cd-config-subpanel {
+  background-color: var(--col-pri-box) !important;
+  border: 1px solid var(--col-out-box) !important;
+  border-radius: 8px !important;
+  padding: 14px !important;
+  margin: 6px 0 12px 0 !important;
+}
+
+.cd-config-subpanel[hidden] {
+  display: none !important;
+}
+
+.cd-config-subpanel-grid {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 12px !important;
+}
+
+.cd-config-field {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+}
+
+.cd-config-field label {
+  font-size: 0.76rem !important;
+  font-weight: 600 !important;
+  color: var(--col-sec-text) !important;
+}
+
+.cd-config-field input,
+.cd-config-select {
+  height: 34px !important;
+  padding: 0 10px !important;
+  border-radius: 6px !important;
+  border: 1px solid var(--col-out-box) !important;
+  background-color: var(--col-sec-box) !important;
+  color: var(--col-pri-text) !important;
+  font-size: 0.84rem !important;
+  outline: none !important;
+  box-shadow: none !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  box-sizing: border-box !important;
+}
+
+.cd-config-field input:focus,
+.cd-config-field input:focus-visible,
+.cd-config-select:focus,
+.cd-config-select:focus-visible {
+  border-color: var(--col-accent) !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.cd-config-subpanel-actions {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  margin-top: 12px !important;
+}
+
+/* Buttons & Toggle Switch */
+.cd-config-btn {
+  height: 34px !important;
+  padding: 0 14px !important;
+  border-radius: 6px !important;
+  border: 1px solid var(--col-out-box) !important;
+  background-color: var(--col-sec-box) !important;
+  color: var(--col-head-text) !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease !important;
+}
+
+.cd-config-btn:hover {
+  background-color: color-mix(in srgb, var(--col-head-text) 12%, var(--col-sec-box)) !important;
+}
+
+.cd-config-btn:disabled {
+  opacity: 0.55 !important;
+  cursor: default !important;
+}
+
+.cd-config-btn-primary {
+  background-color: var(--col-accent) !important;
+  border-color: var(--col-accent) !important;
+  color: var(--col-pri-bg) !important;
+}
+
+.cd-config-btn-danger {
+  color: var(--col-danger) !important;
+}
+
+.cd-switch {
+  position: relative !important;
+  display: inline-flex !important;
+  width: 42px !important;
+  height: 24px !important;
+  flex-shrink: 0 !important;
+  cursor: pointer !important;
+}
+
+.cd-switch input {
+  opacity: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.cd-switch-slider {
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: 999px !important;
+  background-color: var(--col-sec-box) !important;
+  border: 1px solid var(--col-out-box) !important;
+  transition: background-color 0.18s ease, border-color 0.18s ease !important;
+}
+
+.cd-switch-slider::before {
+  content: '' !important;
+  position: absolute !important;
+  width: 18px !important;
+  height: 18px !important;
+  left: 2px !important;
+  top: 2px !important;
+  border-radius: 50% !important;
+  background-color: var(--col-sec-text) !important;
+  transition: transform 0.18s ease, background-color 0.18s ease !important;
+}
+
+.cd-switch input:checked + .cd-switch-slider {
+  background-color: var(--col-accent) !important;
+  border-color: var(--col-accent) !important;
+}
+
+.cd-switch input:checked + .cd-switch-slider::before {
+  transform: translateX(18px) !important;
+  background-color: var(--col-pri-bg) !important;
+}
+
+.cd-config-banner {
+  margin: 6px 0 10px 0 !important;
+  padding: 10px 14px !important;
+  border-radius: 8px !important;
+  background-color: var(--col-pri-box) !important;
+  border: 1px solid var(--col-accent) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  font-size: 0.82rem !important;
+}
+
+.cd-config-banner[hidden] {
+  display: none !important;
+}
+
+.cd-config-about-card {
+  margin-top: 14px !important;
+  background-color: var(--col-pri-box) !important;
+  border: 1px solid var(--col-out-box) !important;
+  border-radius: 8px !important;
+  padding: 4px 14px !important;
+}
+
+.cd-config-about-row {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  padding: 10px 0 !important;
+  font-size: 0.84rem !important;
+  border-bottom: 1px solid var(--col-out-box) !important;
+}
+
+.cd-config-about-row:last-child {
+  border-bottom: none !important;
+}
+
+/* Sticky Close Column (flush with outer right scrollbar) */
+.cd-config-close-col {
+  position: sticky !important;
+  top: 0 !important;
+  padding: 22px 16px 0 4px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+  user-select: none !important;
+  z-index: 2 !important;
+}
+
+.cd-config-close-btn {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 50% !important;
+  border: 1.5px solid var(--col-out-box) !important;
+  background: transparent !important;
+  color: var(--col-sec-text) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease !important;
+}
+
+.cd-config-close-btn:hover {
+  color: var(--col-hi-text) !important;
+  border-color: var(--col-head-text) !important;
+  background-color: color-mix(in srgb, var(--col-head-text) 8%, transparent) !important;
+}
+
+.cd-config-esc-hint {
+  font-size: 0.68rem !important;
+  font-weight: 700 !important;
+  color: var(--col-sec-text) !important;
+  letter-spacing: 0.4px !important;
+}
+
+/* Semi-Anonymous Inline Editing Cues on /trang-chu */
+body.cd-semi-anon-active #cd-user-name,
+body.cd-semi-anon-active #cd-user-greeting,
+body.cd-semi-anon-active #cd-user-meta .cd-user-meta-pill {
+  cursor: text !important;
+  border-radius: 4px !important;
+  outline: 1px dashed transparent !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+  transition: outline-color 0.15s ease, background-color 0.15s ease !important;
+}
+
+body.cd-semi-anon-active #cd-user-name:hover,
+body.cd-semi-anon-active #cd-user-greeting:hover,
+body.cd-semi-anon-active #cd-user-meta .cd-user-meta-pill:hover {
+  outline: 1px dashed var(--col-accent) !important;
+  outline-offset: 0 !important;
+  background-color: color-mix(in srgb, var(--col-accent) 12%, transparent) !important;
+}
+
+body.cd-semi-anon-active #cd-user-name:focus,
+body.cd-semi-anon-active #cd-user-name:focus-visible,
+body.cd-semi-anon-active #cd-user-name[contenteditable],
+body.cd-semi-anon-active #cd-user-greeting:focus,
+body.cd-semi-anon-active #cd-user-greeting:focus-visible,
+body.cd-semi-anon-active #cd-user-greeting[contenteditable],
+body.cd-semi-anon-active #cd-user-meta .cd-user-meta-pill:focus,
+body.cd-semi-anon-active #cd-user-meta .cd-user-meta-pill:focus-visible,
+body.cd-semi-anon-active #cd-user-meta .cd-user-meta-pill[contenteditable] {
+  outline: 1px solid var(--col-accent) !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+  background-color: color-mix(in srgb, var(--col-accent) 12%, transparent) !important;
+}
+
+body.cd-semi-anon-active #cd-user-avatar {
+  cursor: pointer !important;
+  outline: 2px dashed transparent !important;
+  outline-offset: 2px !important;
+  box-shadow: none !important;
+}
+
+body.cd-semi-anon-active #cd-user-avatar:hover {
+  outline-color: var(--col-accent) !important;
+}
+
+/* Masked Stats, Schedule Widget & Unmodified Profile Info Mode on /trang-chu */
+/* Clip schedule blur cleanly inside the right schedule pane */
+#cd-schedule-content {
+  overflow: hidden !important;
+}
+
+/* Pre-promote masked targets to compositor layers when the setting is enabled */
+body.cd-mask-feature-enabled #cd-user-stats .cd-user-stat-value,
+body.cd-mask-feature-enabled #cd-stats-grid .cd-stat-card h2,
+body.cd-mask-feature-enabled #cd-user-name,
+body.cd-mask-feature-enabled #cd-user-avatar,
+body.cd-mask-feature-enabled #cd-user-meta .cd-user-meta-pill,
+body.cd-mask-feature-enabled #cd-schedule-content > * {
+  will-change: filter !important;
+  transform: translateZ(0) !important;
+}
+
+/* Masked Stats, Schedule Widget & Unmodified Profile Info on /trang-chu */
+body.cd-mask-stats-active #cd-user-stats .cd-user-stat-value,
+body.cd-mask-stats-active #cd-stats-grid .cd-stat-card h2 {
+  filter: blur(7px) !important;
+  transition: none !important;
+  user-select: none !important;
+}
+
+body.cd-mask-stats-active:not(.cd-capture-locked) #cd-user-stats .cd-user-stat-card:hover .cd-user-stat-value,
+body.cd-mask-stats-active:not(.cd-capture-locked) #cd-stats-grid .cd-stat-card:hover h2 {
+  filter: none !important;
+  transition: none !important;
+}
+
+body.cd-mask-stats-active #cd-schedule-content > * {
+  filter: blur(8px) !important;
+  transition: none !important;
+  user-select: none !important;
+}
+
+body.cd-mask-stats-active:not(.cd-capture-locked) #cd-schedule-content:hover > * {
+  filter: none !important;
+  transition: none !important;
+}
+
+body.cd-mask-stats-active.cd-mask-unmodified-name #cd-user-name {
+  filter: blur(7px) !important;
+  transition: none !important;
+  user-select: none !important;
+}
+
+body.cd-mask-stats-active:not(.cd-capture-locked).cd-mask-unmodified-name #cd-user-name:hover,
+body.cd-mask-stats-active:not(.cd-capture-locked).cd-mask-unmodified-name #cd-user-name:focus {
+  filter: none !important;
+  transition: none !important;
+}
+
+body.cd-mask-stats-active.cd-mask-unmodified-avatar #cd-user-avatar {
+  filter: blur(9px) !important;
+  transition: none !important;
+  user-select: none !important;
+}
+
+body.cd-mask-stats-active:not(.cd-capture-locked).cd-mask-unmodified-avatar #cd-user-avatar:hover {
+  filter: none !important;
+  transition: none !important;
+}
+
+body.cd-mask-stats-active.cd-mask-unmodified-meta #cd-user-meta .cd-user-meta-pill {
+  filter: blur(6px) !important;
+  transition: none !important;
+  user-select: none !important;
+}
+
+body.cd-mask-stats-active:not(.cd-capture-locked).cd-mask-unmodified-meta #cd-user-meta:hover .cd-user-meta-pill,
+body.cd-mask-stats-active:not(.cd-capture-locked).cd-mask-unmodified-meta #cd-user-meta .cd-user-meta-pill:focus {
+  filter: none !important;
+  transition: none !important;
+}
+
+@media (max-width: 680px) {
+  .cd-config-modal {
+    flex-direction: column !important;
+  }
+  .cd-config-sidebar {
+    width: 100% !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--col-out-nav) !important;
+    padding: 12px !important;
+  }
+  .cd-config-nav {
+    flex-direction: row !important;
+    overflow-x: auto !important;
+  }
+  .cd-config-tab {
+    width: auto !important;
+    white-space: nowrap !important;
+  }
+  .cd-config-subpanel-grid {
+    grid-template-columns: 1fr !important;
+  }
+}

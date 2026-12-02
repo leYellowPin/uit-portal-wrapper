@@ -1,4 +1,5 @@
-const { app, BrowserWindow, session, ipcMain, dialog, protocol } = require('electron');
+const { app, BrowserWindow, session, ipcMain, dialog, protocol, Tray, Menu } = require('electron');
+const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
@@ -223,7 +224,6 @@ function writePersistedThemeConfig(config) {
 function buildThemeAssetUrl(themeDir, targetFullPath, cacheBustToken, suffix = '') {
   const rel = path.relative(themeDir, targetFullPath).split(path.sep).join('/');
   const encodedPath = rel.split('/').map((seg) => encodeURIComponent(seg)).join('/');
-  const queryPrefix = suffix && suffix.startsWith('?') ? `${suffix}&` : '?';
   const hashPart = suffix && suffix.includes('#') ? suffix.slice(suffix.indexOf('#')) : '';
   const cleanQuery = suffix && suffix.startsWith('?')
     ? suffix.slice(1, suffix.includes('#') ? suffix.indexOf('#') : undefined)
@@ -598,7 +598,10 @@ const ASSETS = {
   tkbCss: readAsset('styles/tkb.css'),
   shellJs: readAssetFromCandidates(['scripts/shell.js', 'src/scripts/shell.js', 'shell.js']),
   trangChuJs: readAsset('scripts/trang-chu.js'),
-  searchItems: readJsonAsset('config/search-items.json', { items: [], excludeTitles: [] })
+  searchItems: readJsonAsset('config/search-items.json', { items: [], excludeTitles: [] }),
+  configModalHtml: readAsset('layouts/config-modal.html'),
+  configModalCss: readAsset('styles/config-modal.css'),
+  configModalJs: readAsset('scripts/config-modal.js'),
 };
 
 function getGlobalTitlebarCss() {
@@ -705,10 +708,12 @@ function getGlobalTitlebarCss() {
     }
 
     html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-theme-menu-wrap,
-    html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-account-menu-wrap,
     html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-toggle-sidebar-btn,
     html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-search-wrap,
     html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-search-toggle-btn,
+    html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-change-password-btn,
+    html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-logout-btn,
+    html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) .cd-titlebar-menu-sep,
     html:has(> body:not(.with-custom-shell)) #cd-search-wrap,
     html:has(> body:not(.with-custom-shell)) #cd-search-toggle-btn {
       display: none !important;
@@ -849,10 +854,14 @@ const PORTAL_COMBINED_CSS = [
   ASSETS.shellCss,
   ASSETS.trangChuCss,
   ASSETS.hoSoCss,
-  ASSETS.tkbCss
+  ASSETS.tkbCss,
+  ASSETS.configModalCss
 ].join('\n');
 
-const EXTERNAL_COMBINED_CSS = getGlobalTitlebarCss();
+const EXTERNAL_COMBINED_CSS = [
+  getGlobalTitlebarCss(),
+  ASSETS.configModalCss
+].join('\n');
 
 function getEarlyBootstrapScript(useCustomShell, themeState = null) {
   return `
@@ -1109,6 +1118,44 @@ function isAuthorizedMainSender(event) {
     (!primaryMainWindow || primaryMainWindow.isDestroyed() || event.sender === primaryMainWindow.webContents)
   );
 }
+const CAPTURE_PROCESSES = new Set([
+  'screenclippinghost.exe', // Windows Snipping Tool (Win + Shift + S)
+  'snippingtool.exe',       // Windows 11 Snipping Tool recorder
+  'bcastdvr.exe',           // Windows Game Bar recording (Win + Alt + R)
+  'obs64.exe',              // OBS Studio
+  'obs32.exe',
+  'sharex.exe',             // ShareX
+  'bdcam.exe',              // Bandicam
+  'camrecorder.exe'         // Camtasia Recorder
+]);
+
+let lastCaptureState = false;
+let capturePollTimer = null;
+
+const checkWindowsCaptureActive = () =>
+  new Promise((resolve) => {
+    if (process.platform !== 'win32') {
+      resolve(false);
+      return;
+    }
+    execFile('tasklist', ['/FO', 'CSV', '/NH'], { windowsHide: true }, (err, stdout) => {
+      if (err || !stdout) {
+        resolve(false);
+        return;
+      }
+      const lines = stdout.split(/\r?\n/);
+      const found = lines.some((line) => {
+        const match = line.match(/^"([^"]+)"/);
+        return match && CAPTURE_PROCESSES.has(match[1].toLowerCase());
+      });
+      resolve(found);
+    });
+  });
+
+ipcMain.handle('uit-config:get-capture-state', async () => {
+  lastCaptureState = await checkWindowsCaptureActive();
+  return { capturing: lastCaptureState };
+});
 
 ipcMain.on('uit:get-bootstrap-data', (event, targetUrl) => {
   if (!isAuthorizedMainSender(event)) {
@@ -1209,6 +1256,151 @@ ipcMain.handle('uit-theme:clear', (event) => {
   return loadActiveThemeState(true);
 });
 
+function getAppConfigPath() {
+  return path.join(app.getPath('userData'), 'uit-app-config.json');
+}
+
+function readAppConfig() {
+  const defaults = {
+    openAtLogin: false,
+    minimizeToTray: false,
+    hardwareAcceleration: false
+  };
+  try {
+    const cfgPath = getAppConfigPath();
+    if (!fs.existsSync(cfgPath)) return defaults;
+    const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+    return {
+      openAtLogin: Boolean(parsed?.openAtLogin),
+      minimizeToTray: Boolean(parsed?.minimizeToTray),
+      hardwareAcceleration: Boolean(parsed?.hardwareAcceleration)
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+function writeAppConfig(nextConfig) {
+  try {
+    const cfgPath = getAppConfigPath();
+    fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
+    fs.writeFileSync(cfgPath, JSON.stringify(nextConfig, null, 2), 'utf8');
+  } catch (err) {
+    console.error('[UIT Wrapper] Failed to persist app config:', err);
+  }
+}
+
+let appConfig = readAppConfig();
+
+let appTray = null;
+let isAppQuitting = false;
+
+function ensureAppTray() {
+  if (appTray && !appTray.isDestroyed()) return appTray;
+  const iconPath =
+    resolveAssetFullPath('build/icon.ico') ||
+    resolveAssetFullPath('assets/uit-logo-detail.png');
+  if (!iconPath) return null;
+
+  appTray = new Tray(iconPath);
+  appTray.setToolTip('UIT Portal Wrapper');
+  const contextMenu = Menu.buildFromTemplate([
+    {
+      label: 'Mở Cổng thông tin UIT',
+      click: () => {
+        if (primaryMainWindow && !primaryMainWindow.isDestroyed()) {
+          primaryMainWindow.show();
+          primaryMainWindow.focus();
+        }
+      }
+    },
+    { type: 'separator' },
+    {
+      label: 'Thoát ứng dụng',
+      click: () => {
+        isAppQuitting = true;
+        app.quit();
+      }
+    }
+  ]);
+  appTray.setContextMenu(contextMenu);
+  appTray.on('double-click', () => {
+    if (primaryMainWindow && !primaryMainWindow.isDestroyed()) {
+      primaryMainWindow.show();
+      primaryMainWindow.focus();
+    }
+  });
+  return appTray;
+}
+
+app.on('before-quit', () => {
+  if (capturePollTimer) {
+    clearInterval(capturePollTimer);
+    capturePollTimer = null;
+  }
+  isAppQuitting = true;
+});
+
+ipcMain.handle('uit-config:set-content-protection', (event, enabled) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (win && !win.isDestroyed()) {
+    win.setContentProtection(Boolean(enabled));
+  }
+  return { enabled: Boolean(enabled) };
+});
+ipcMain.handle('uit-config:get-state', async (event) => {
+  if (!isAuthorizedMainSender(event)) return null;
+  const loginSettings = app.getLoginItemSettings();
+  const cacheSize = await session.defaultSession.getCacheSize().catch(() => 0);
+  return {
+    ...appConfig,
+    openAtLogin: Boolean(loginSettings.openAtLogin),
+    cacheSize,
+    appVersion: app.getVersion(),
+    versions: {
+      electron: process.versions.electron,
+      chrome: process.versions.chrome
+    }
+  };
+});
+
+ipcMain.handle('uit-config:update', (event, patch) => {
+  if (!isAuthorizedMainSender(event) || !patch || typeof patch !== 'object') return appConfig;
+  if (typeof patch.openAtLogin === 'boolean') {
+    appConfig.openAtLogin = patch.openAtLogin;
+    app.setLoginItemSettings({ openAtLogin: patch.openAtLogin });
+  }
+  if (typeof patch.minimizeToTray === 'boolean') {
+    appConfig.minimizeToTray = patch.minimizeToTray;
+    if (!appConfig.minimizeToTray && appTray && !appTray.isDestroyed()) {
+      appTray.destroy();
+      appTray = null;
+    }
+  }
+  if (typeof patch.hardwareAcceleration === 'boolean') {
+    appConfig.hardwareAcceleration = patch.hardwareAcceleration;
+  }
+  writeAppConfig(appConfig);
+  return appConfig;
+});
+
+ipcMain.handle('uit-config:clear-cache', async (event) => {
+  if (!isAuthorizedMainSender(event)) return null;
+  await session.defaultSession.clearCache();
+  await session.defaultSession.clearStorageData({
+    storages: ['cachestorage', 'serviceworkers', 'shadercache']
+  });
+  const cacheSize = await session.defaultSession.getCacheSize().catch(() => 0);
+  return { ok: true, cacheSize };
+});
+
+ipcMain.handle('uit-config:relaunch', (event) => {
+  if (!isAuthorizedMainSender(event)) return;
+  isAppQuitting = true;
+  app.relaunch();
+  app.exit(0);
+});
+
 function allowCustomThemeProtocolInCsp(policy) {
   if (!policy || typeof policy !== 'string') return policy;
   let updated = policy
@@ -1249,12 +1441,17 @@ function injectCustomUI(webContents) {
           s.textContent = ${JSON.stringify(combinedCss)};
           document.documentElement.appendChild(s);
         }
-        if (!window.__UIT_TITLEBAR_HTML__) { window.__UIT_TITLEBAR_HTML__ = ${JSON.stringify(ASSETS.titlebarHtml)}; }
-        if (!window.__UIT_BRAND__)         { window.__UIT_BRAND__ = ${JSON.stringify(BRAND_WHITE_BASE64)}; }
+        if (!window.__UIT_TITLEBAR_HTML__)     { window.__UIT_TITLEBAR_HTML__ = ${JSON.stringify(ASSETS.titlebarHtml)}; }
+        if (!window.__UIT_CONFIG_MODAL_HTML__) { window.__UIT_CONFIG_MODAL_HTML__ = ${JSON.stringify(ASSETS.configModalHtml)}; }
+        if (!window.__UIT_BRAND__)             { window.__UIT_BRAND__ = ${JSON.stringify(BRAND_WHITE_BASE64)}; }
         if (window.__updateCustomRouteState) {
           window.__updateCustomRouteState();
         } else {
           ${getEarlyBootstrapScript(false, null)}
+        }
+        if (!window.__uitConfigModalInitialized) {
+          window.__uitConfigModalInitialized = true;
+          ${ASSETS.configModalJs}
         }
       })();
     `;
@@ -1278,6 +1475,7 @@ function injectCustomUI(webContents) {
         document.documentElement.appendChild(s);
       }
       if (!window.__UIT_TITLEBAR_HTML__)     { window.__UIT_TITLEBAR_HTML__ = ${JSON.stringify(ASSETS.titlebarHtml)}; }
+      if (!window.__UIT_CONFIG_MODAL_HTML__) { window.__UIT_CONFIG_MODAL_HTML__ = ${JSON.stringify(ASSETS.configModalHtml)}; }
       if (!window.__UIT_BOOT_CURTAIN_HTML__) { window.__UIT_BOOT_CURTAIN_HTML__ = ${JSON.stringify(ASSETS.bootCurtainHtml)}; }
       if (!window.__UIT_SHELL_HTML__)        { window.__UIT_SHELL_HTML__ = ${JSON.stringify(ASSETS.shellHtml)}; }
       if (!window.__UIT_TRANG_CHU_HTML__)    { window.__UIT_TRANG_CHU_HTML__ = ${JSON.stringify(ASSETS.trangChuHtml)}; }
@@ -1293,6 +1491,10 @@ function injectCustomUI(webContents) {
         ${ASSETS.trangChuJs}
       } else if (window.__updateCustomRouteState) {
         window.__updateCustomRouteState();
+      }
+      if (!window.__uitConfigModalInitialized) {
+        window.__uitConfigModalInitialized = true;
+        ${ASSETS.configModalJs}
       }
     })();
   `;
@@ -1375,7 +1577,27 @@ function createWindow() {
     },
     frame: true
   });
+  mainWindow.webContents.on('before-input-event', (_event, input) => {
+    if (
+      input.type === 'keyDown' &&
+      (input.key === 'PrintScreen' || input.key === 'Meta' || input.key === 'Shift' || input.meta)
+    ) {
+      mainWindow.webContents.send('uit-config:capture-lock');
+    }
+  });
+
+  mainWindow.on('blur', () => {
+    mainWindow.webContents.send('uit-config:capture-lock');
+  });
   primaryMainWindow = mainWindow;
+
+  mainWindow.on('close', (event) => {
+    if (!isAppQuitting && appConfig.minimizeToTray) {
+      event.preventDefault();
+      ensureAppTray();
+      mainWindow.hide();
+    }
+  });
 
   mainWindow.webContents.on('did-create-window', (childWindow) => {
     childWindow.setMenuBarVisibility(false);
@@ -1492,7 +1714,9 @@ function createWindow() {
   mainWindow.loadURL('https://portal.uit.edu.vn/trang-chu');
 }
 
-app.disableHardwareAcceleration();
+if (!appConfig.hardwareAcceleration) {
+  app.disableHardwareAcceleration();
+}
 app.commandLine.appendSwitch(
   'disable-features',
   'BackForwardCache,MediaRouter,OptimizationHints,Translate,CalculateNativeWinOcclusion,DirectCompositionVideoOverlays'
@@ -1585,6 +1809,17 @@ app.on('web-contents-created', (_, contents) => {
 app.whenReady().then(() => {
   registerThemeAssetProtocol();
   createWindow();
+  capturePollTimer = setInterval(async () => {
+  const capturing = await checkWindowsCaptureActive();
+  if (capturing !== lastCaptureState) {
+    lastCaptureState = capturing;
+    BrowserWindow.getAllWindows().forEach((win) => {
+      if (!win.isDestroyed()) {
+        win.webContents.send('uit-config:capture-state', { capturing });
+      }
+    });
+  }
+}, 2000);
 });
 
 app.on('window-all-closed', () => {

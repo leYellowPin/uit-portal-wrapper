@@ -990,6 +990,7 @@
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
           if (!document.documentElement.classList.contains('uit-custom-shell')) return;
           if (document.documentElement.classList.contains('uit-webview-active')) return;
+          if (document.documentElement.classList.contains('uit-config-modal-open')) return;
           e.preventDefault();
           const tb = document.getElementById('cd-titlebar');
           if (tb && window.innerWidth <= 480) {
@@ -1010,11 +1011,11 @@
     if (importBtn) importBtn.setAttribute('aria-expanded', 'false');
   };
 
-  const closeAccountDropdown = () => {
-    const accountDropdown = document.getElementById('cd-account-dropdown');
-    const accountBtn = document.getElementById('cd-account-menu-btn');
-    if (accountDropdown) accountDropdown.hidden = true;
-    if (accountBtn) accountBtn.setAttribute('aria-expanded', 'false');
+  const closeMoreDropdown = () => {
+    const moreDropdown = document.getElementById('cd-more-dropdown');
+    const moreBtn = document.getElementById('cd-more-menu-btn');
+    if (moreDropdown) moreDropdown.hidden = true;
+    if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
   };
 
   const themeSupportsMode = (state, mode) => {
@@ -1185,7 +1186,7 @@
         const willOpen = themeDropdown.hidden;
         themeDropdown.hidden = !willOpen;
         importBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-        if (willOpen) closeAccountDropdown();
+        if (willOpen) closeMoreDropdown();
       });
     }
 
@@ -1268,20 +1269,30 @@
     }
   };
 
-  const bindTitlebarAccountMenu = () => {
-    const accountBtn = document.getElementById('cd-account-menu-btn');
-    const accountDropdown = document.getElementById('cd-account-dropdown');
+  const bindTitlebarMoreMenu = () => {
+    const moreBtn = document.getElementById('cd-more-menu-btn');
+    const moreDropdown = document.getElementById('cd-more-dropdown');
+    const openConfigBtn = document.getElementById('cd-open-config-btn');
     const changePwdBtn = document.getElementById('cd-change-password-btn');
     const logoutBtn = document.getElementById('cd-logout-btn');
 
-    if (accountBtn && accountDropdown && accountBtn.dataset.bound !== '1') {
-      accountBtn.dataset.bound = '1';
-      accountBtn.addEventListener('click', (e) => {
+    if (moreBtn && moreDropdown && moreBtn.dataset.bound !== '1') {
+      moreBtn.dataset.bound = '1';
+      moreBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const willOpen = accountDropdown.hidden;
-        accountDropdown.hidden = !willOpen;
-        accountBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        const willOpen = moreDropdown.hidden;
+        moreDropdown.hidden = !willOpen;
+        moreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
         if (willOpen) closeThemeDropdown();
+      });
+    }
+
+    if (openConfigBtn && openConfigBtn.dataset.bound !== '1') {
+      openConfigBtn.dataset.bound = '1';
+      openConfigBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeMoreDropdown();
+        window.__uitConfig?.openModal?.();
       });
     }
 
@@ -1289,7 +1300,7 @@
       changePwdBtn.dataset.bound = '1';
       changePwdBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        closeAccountDropdown();
+        closeMoreDropdown();
         window.location.href = 'https://portal.uit.edu.vn/api/auth/change-password';
       });
     }
@@ -1298,7 +1309,7 @@
       logoutBtn.dataset.bound = '1';
       logoutBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        closeAccountDropdown();
+        closeMoreDropdown();
         window.location.href = '/api/auth/logout';
       });
     }
@@ -1376,7 +1387,7 @@
 
     bindWebviewNavControls();
     bindTitlebarThemeMenu();
-    bindTitlebarAccountMenu();
+    bindTitlebarMoreMenu();
     bindTitlebarSearch();
 
     const iconEl = document.getElementById('cd-titlebar-icon');
@@ -1644,14 +1655,18 @@
     cachedProfile = profile;
     profileFetchSettled = true;
     if (!isExcludedPage(window.location.pathname)) {
+      const effective = window.__uitConfig?.getEffectiveProfile
+        ? window.__uitConfig.getEffectiveProfile(profile)
+        : profile;
       const greetingEl = document.getElementById('cd-user-greeting');
       const nameEl = document.getElementById('cd-user-name');
       const avatarEl = document.getElementById('cd-user-avatar');
       const metaEl = document.getElementById('cd-user-meta');
-      if (greetingEl) greetingEl.textContent = getGreetingByHour();
-      if (nameEl && profile.name) nameEl.textContent = profile.name;
-      if (avatarEl && profile.avatar) avatarEl.src = profile.avatar;
-      if (metaEl && profile.meta) renderProfileMetaPills(metaEl, profile.meta);
+      if (greetingEl) greetingEl.textContent = effective.greeting || getGreetingByHour();
+      if (nameEl && effective.name) nameEl.textContent = effective.name;
+      if (avatarEl && effective.avatar) avatarEl.src = effective.avatar;
+      if (metaEl && typeof effective.meta === 'string') renderProfileMetaPills(metaEl, effective.meta);
+      window.__uitConfig?.bindTrangChuAnonEditor?.();
       updateFirstYearNavState();
     }
     window.__scheduleBootCurtainCheck();
@@ -1675,9 +1690,9 @@
   if (!window.__cdMenuDismissBound) {
     window.__cdMenuDismissBound = true;
     document.addEventListener('click', (e) => {
-      const accountWrap = document.getElementById('cd-account-menu-wrap');
+      const accountWrap = document.getElementById('cd-more-menu-wrap');
       if (accountWrap && !accountWrap.contains(e.target)) {
-        closeAccountDropdown();
+        closeMoreDropdown();
       }
 
       const themeWrap = document.getElementById('cd-theme-menu-wrap');
@@ -1687,7 +1702,7 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        closeAccountDropdown();
+        closeMoreDropdown();
         closeThemeDropdown();
       }
     });

@@ -4,12 +4,31 @@ const { ipcRenderer, contextBridge } = require('electron');
   const protocol = window.location.protocol;
   if (protocol !== 'http:' && protocol !== 'https:') return;
 
+  contextBridge.exposeInMainWorld('uitConfig', {
+    getState:     () => ipcRenderer.invoke('uit-config:get-state'),
+    update:       (patch) => ipcRenderer.invoke('uit-config:update', patch),
+    clearCache:   () => ipcRenderer.invoke('uit-config:clear-cache'),
+    relaunch:     () => ipcRenderer.invoke('uit-config:relaunch'),
+    getCaptureState: () => ipcRenderer.invoke('uit-config:get-capture-state'),
+    onCaptureStateChange: (callback) => {
+      const handler = (_event, state) => callback(state);
+      ipcRenderer.on('uit-config:capture-state', handler);
+      return () => ipcRenderer.removeListener('uit-config:capture-state', handler);
+    },
+    setContentProtection: (enabled) =>
+    ipcRenderer.invoke('uit-config:set-content-protection', Boolean(enabled)),
+    onCaptureLock: (callback) => {
+      const handler = () => callback();
+      ipcRenderer.on('uit-config:capture-lock', handler);
+      return () => ipcRenderer.removeListener('uit-config:capture-lock', handler);
+    }
+  });
   contextBridge.exposeInMainWorld('uitTheme', {
-    getState: () => ipcRenderer.invoke('uit-theme:get-state'),
+    getState:     () => ipcRenderer.invoke('uit-theme:get-state'),
     selectFolder: () => ipcRenderer.invoke('uit-theme:select-folder'),
-    setEnabled: (enabled) => ipcRenderer.invoke('uit-theme:set-enabled', Boolean(enabled)),
-    reload: () => ipcRenderer.invoke('uit-theme:reload'),
-    clear: () => ipcRenderer.invoke('uit-theme:clear')
+    setEnabled:   (enabled) => ipcRenderer.invoke('uit-theme:set-enabled', Boolean(enabled)),
+    reload:       () => ipcRenderer.invoke('uit-theme:reload'),
+    clear:        () => ipcRenderer.invoke('uit-theme:clear')
   });
 
   const data = ipcRenderer.sendSync('uit:get-bootstrap-data', window.location.href);
