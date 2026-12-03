@@ -6,6 +6,9 @@ module.exports = {
     asar: true,
     prune: true,
     icon: path.join(__dirname, 'build/icon'),
+    extraResource: [
+      path.join(__dirname, 'build/icon.ico')
+    ],
     ignore: [
       /^\/\.git/,
       /^\/\.vscode/,

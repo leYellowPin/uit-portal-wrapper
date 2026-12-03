@@ -18,11 +18,21 @@ protocol.registerSchemesAsPrivileged([
 function resolveAssetFullPath(relativePath) {
   if (!relativePath) return '';
   const normalized = String(relativePath).replace(/^[\/]+/, '');
-  const candidates = [
+  const candidates = [];
+
+  if (app.isPackaged && process.resourcesPath) {
+    candidates.push(
+      path.join(process.resourcesPath, normalized),
+      path.join(process.resourcesPath, path.basename(normalized))
+    );
+  }
+
+  candidates.push(
     path.join(__dirname, normalized),
     path.join(__dirname, 'src', normalized),
     path.join(__dirname, '..', normalized)
-  ];
+  );
+
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) return candidate;
   }
@@ -1299,6 +1309,7 @@ function ensureAppTray() {
   if (appTray && !appTray.isDestroyed()) return appTray;
   const iconPath =
     resolveAssetFullPath('build/icon.ico') ||
+    resolveAssetFullPath('assets/icon.ico') ||
     resolveAssetFullPath('assets/uit-logo-detail.png');
   if (!iconPath) return null;
 
