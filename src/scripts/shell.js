@@ -232,6 +232,11 @@
       schemeBtn.textContent = THEME_MODE_LABELS[mode] || THEME_MODE_LABELS.system;
     }
 
+    const cfgSchemeSelect = document.getElementById('cd-cfg-color-scheme');
+    if (cfgSchemeSelect && cfgSchemeSelect.value !== mode) {
+      cfgSchemeSelect.value = mode;
+    }
+
     syncTitlebarOverlayColor();
   };
 
@@ -676,14 +681,6 @@
 
   window.__navigateAndSelectTab = navigateAndSelectTab;
 
-  const escapeHtml = (str) =>
-    String(str ?? '')
-      .replace(/&/g, '&amp')
-      .replace(/</g, '&lt')
-      .replace(/>/g, '&gt')
-      .replace(/"/g, '&quot')
-      .replace(/'/g, '&#39;');
-
   const formatNavGroupTitle = (rawText) => {
     const cleaned = String(rawText || '').replace(/\s+/g, ' ').trim();
     if (!cleaned) return '';
@@ -794,7 +791,6 @@
 
   const bindTitlebarSearch = () => {
     const titlebar = document.getElementById('cd-titlebar');
-    const searchWrap = document.getElementById('cd-search-wrap');
     const searchInput = document.getElementById('cd-search-input');
     const searchResults = document.getElementById('cd-search-results');
     const searchToggleBtn = document.getElementById('cd-search-toggle-btn');
@@ -1130,7 +1126,6 @@
           }
         }
 
-        // pack version warning
         if (packWarnEl) {
           if (currentThemeState.compatibility && !currentThemeState.compatibility.compatible) {
             packWarnEl.textContent = `Yêu cầu phiên bản ${currentThemeState.compatibility.requiredVersion}`;
@@ -1166,9 +1161,31 @@
     }
 
     applyColorScheme(getSavedThemeMode());
+    window.__uitConfig?.syncThemeWidget?.();
   };
 
+  const setThemeColorScheme = async (nextMode) => {
+    const validMode = THEME_MODES.includes(nextMode) ? nextMode : 'system';
+    localStorage.setItem('uit_theme_mode', validMode);
+
+    // Pause an active theme pack if it does not support the chosen color scheme
+    if (currentThemeState.hasTheme && currentThemeState.enabled && !themeSupportsMode(currentThemeState, validMode)) {
+      if (window.uitTheme && typeof window.uitTheme.setEnabled === 'function') {
+        const updated = await window.uitTheme.setEnabled(false);
+        if (updated) {
+          applyThemeState(updated);
+          return;
+        }
+      }
+    }
+
+    applyColorScheme(validMode);
+  };
+
+  window.__getThemeState = () => currentThemeState;
+  window.__applyThemeState = (nextState) => applyThemeState(nextState);
   window.__applySavedCustomTheme = () => applyThemeState(currentThemeState);
+  window.__setThemeColorScheme = (nextMode) => setThemeColorScheme(nextMode);
 
   const bindTitlebarThemeMenu = () => {
     const importBtn = document.getElementById('cd-import-theme-btn');
@@ -1196,20 +1213,7 @@
         e.stopPropagation();
         const currentMode = getSavedThemeMode();
         const nextMode = THEME_MODES[(THEME_MODES.indexOf(currentMode) + 1) % THEME_MODES.length];
-        localStorage.setItem('uit_theme_mode', nextMode);
-
-        // Pause an active theme pack if it does not support the chosen color scheme
-        if (currentThemeState.hasTheme && currentThemeState.enabled && !themeSupportsMode(currentThemeState, nextMode)) {
-          if (window.uitTheme && typeof window.uitTheme.setEnabled === 'function') {
-            const updated = await window.uitTheme.setEnabled(false);
-            if (updated) {
-              applyThemeState(updated);
-              return;
-            }
-          }
-        }
-
-        applyColorScheme(nextMode);
+        await setThemeColorScheme(nextMode);
       });
     }
 

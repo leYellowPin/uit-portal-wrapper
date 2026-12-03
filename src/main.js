@@ -1119,9 +1119,9 @@ function isAuthorizedMainSender(event) {
   );
 }
 const CAPTURE_PROCESSES = new Set([
-  'screenclippinghost.exe', // Windows Snipping Tool (Win + Shift + S)
+  'screenclippinghost.exe', // Windows Snipping Tool
   'snippingtool.exe',       // Windows 11 Snipping Tool recorder
-  'bcastdvr.exe',           // Windows Game Bar recording (Win + Alt + R)
+  'bcastdvr.exe',           // Windows Game Bar recording
   'obs64.exe',              // OBS Studio
   'obs32.exe',
   'sharex.exe',             // ShareX

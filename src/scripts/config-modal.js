@@ -4,9 +4,13 @@
 
   const STORAGE_KEYS = {
     semiAnon: 'uit_cfg_semi_anon',
+    anonLocked: 'uit_cfg_anon_locked',
     anonOverrides: 'uit_cfg_anon_overrides',
     maskStats: 'uit_cfg_mask_stats'
   };
+
+  const ANON_MAX_LEN = 128;
+  const ANON_MAX_PIPES = 4;
 
   const FOCUSABLE_SELECTOR = [
     'a[href]',
@@ -32,16 +36,59 @@
     } catch {}
   };
 
+  const sanitizeAnonText = (raw) => String(raw ?? '').slice(0, ANON_MAX_LEN);
+
+  const sanitizeAnonMeta = (raw) => {
+    const str = String(raw ?? '').slice(0, ANON_MAX_LEN);
+    let pipeCount = 0;
+    let out = '';
+    for (let i = 0; i < str.length; i += 1) {
+      const ch = str[i];
+      if (ch === '|') {
+        if (pipeCount >= ANON_MAX_PIPES) continue;
+        pipeCount += 1;
+      }
+      out += ch;
+    }
+    return out;
+  };
+
+  const applySanitizedInputValue = (inputEl, sanitizer) => {
+    const raw = inputEl.value;
+    const selStart = inputEl.selectionStart ?? raw.length;
+    const sanitizedPrefix = sanitizer(raw.slice(0, selStart));
+    const sanitizedFull = sanitizer(raw);
+    if (raw !== sanitizedFull) {
+      inputEl.value = sanitizedFull;
+      const nextPos = Math.min(sanitizedPrefix.length, sanitizedFull.length);
+      try {
+        inputEl.setSelectionRange(nextPos, nextPos);
+      } catch {}
+    }
+    return sanitizedFull;
+  };
+
   const isSemiAnonEnabled = () => localStorage.getItem(STORAGE_KEYS.semiAnon) === '1';
+  const isSemiAnonLocked = () => localStorage.getItem(STORAGE_KEYS.anonLocked) === '1';
   const isMaskStatsEnabled = () => localStorage.getItem(STORAGE_KEYS.maskStats) === '1';
 
   const getAnonOverrides = () => {
     const data = readJson(STORAGE_KEYS.anonOverrides, {});
-    return data && typeof data === 'object' ? data : {};
+    if (!data || typeof data !== 'object') return {};
+    return {
+      ...data,
+      ...(typeof data.name === 'string' ? { name: sanitizeAnonText(data.name) } : {}),
+      ...(typeof data.meta === 'string' ? { meta: sanitizeAnonMeta(data.meta) } : {}),
+      ...(typeof data.greeting === 'string' ? { greeting: sanitizeAnonText(data.greeting) } : {})
+    };
   };
 
   const setAnonOverrides = (patch) => {
-    const next = { ...getAnonOverrides(), ...patch };
+    const cleanPatch = { ...patch };
+    if (typeof cleanPatch.name === 'string') cleanPatch.name = sanitizeAnonText(cleanPatch.name);
+    if (typeof cleanPatch.meta === 'string') cleanPatch.meta = sanitizeAnonMeta(cleanPatch.meta);
+    if (typeof cleanPatch.greeting === 'string') cleanPatch.greeting = sanitizeAnonText(cleanPatch.greeting);
+    const next = { ...getAnonOverrides(), ...cleanPatch };
     writeJson(STORAGE_KEYS.anonOverrides, next);
     return next;
   };
@@ -90,6 +137,7 @@
   const syncBodyPrivacyClasses = () => {
     if (!document.body) return;
     const semiAnon = isSemiAnonEnabled();
+    const anonLocked = semiAnon && isSemiAnonLocked();
     const maskEnabled = isMaskStatsEnabled();
     const isLocked = maskEnabled && (
       captureLocked ||
@@ -101,6 +149,7 @@
     const { nameModified, avatarModified, metaModified } = getModifiedProfileFlags();
 
     document.body.classList.toggle('cd-semi-anon-active', semiAnon);
+    document.body.classList.toggle('cd-semi-anon-locked', anonLocked);
     document.body.classList.toggle('cd-mask-feature-enabled', maskEnabled);
     document.body.classList.toggle('cd-mask-stats-active', maskEnabled);
     document.body.classList.toggle('cd-capture-locked', isLocked);
@@ -165,11 +214,19 @@
     el.dataset.anonBound = '1';
 
     el.addEventListener('click', (e) => {
-      if (!isSemiAnonEnabled()) return;
+      if (!isSemiAnonEnabled() || isSemiAnonLocked()) return;
       e.preventDefault();
       e.stopPropagation();
       el.setAttribute('contenteditable', 'plaintext-only');
       el.focus();
+    });
+
+    el.addEventListener('input', () => {
+      if (!isSemiAnonEnabled() || isSemiAnonLocked()) return;
+      const raw = el.textContent || '';
+      if (raw.length > ANON_MAX_LEN) {
+        el.textContent = raw.slice(0, ANON_MAX_LEN);
+      }
     });
 
     el.addEventListener('keydown', (e) => {
@@ -182,8 +239,10 @@
 
     el.addEventListener('blur', () => {
       el.removeAttribute('contenteditable');
-      if (!isSemiAnonEnabled()) return;
-      onCommit(el.textContent.trim());
+      if (!isSemiAnonEnabled() || isSemiAnonLocked()) return;
+      const cleaned = sanitizeAnonText(el.textContent.trim());
+      el.textContent = cleaned;
+      onCommit(cleaned);
       syncBodyPrivacyClasses();
     });
   };
@@ -215,9 +274,10 @@
       metaEl.querySelectorAll('.cd-user-meta-pill').forEach((pill) => {
         makeElementEditable(pill, () => {
           const allPills = Array.from(metaEl.querySelectorAll('.cd-user-meta-pill'))
-            .map((p) => p.textContent.trim())
-            .filter(Boolean);
-          setAnonOverrides({ meta: allPills.join(' | ') });
+            .map((p) => p.textContent.replace(/\|/g, '').trim())
+            .filter(Boolean)
+            .slice(0, ANON_MAX_PIPES + 1);
+          setAnonOverrides({ meta: sanitizeAnonMeta(allPills.join(' | ')) });
         });
       });
     }
@@ -226,25 +286,11 @@
       avatarEl.dataset.anonBound = '1';
       avatarEl.title = 'Bấm để đổi ảnh đại diện khi bật chế độ bán ẩn danh';
       avatarEl.addEventListener('click', () => {
-        if (!isSemiAnonEnabled()) return;
+        if (!isSemiAnonEnabled() || isSemiAnonLocked()) return;
         const fileInput = document.getElementById('cd-cfg-anon-avatar-input');
         fileInput?.click();
       });
     }
-  };
-
-  window.__uitConfig = {
-    isSemiAnonEnabled,
-    getEffectiveProfile,
-    bindTrangChuAnonEditor,
-    syncBodyPrivacyClasses,
-    setCaptureDetected: (capturing) => {
-      hasNativeCaptureBridge = true;
-      externalCaptureDetected = Boolean(capturing);
-      syncBodyPrivacyClasses();
-    },
-    openModal: () => openConfigModal(),
-    closeModal: () => closeConfigModal()
   };
 
   const formatBytes = (bytes) => {
@@ -261,8 +307,207 @@
     );
   };
 
+  const syncThemeWidget = async () => {
+    const overlay = document.getElementById('cd-config-modal-overlay');
+    if (!overlay) return;
+
+    let state = typeof window.__getThemeState === 'function'
+      ? window.__getThemeState()
+      : window.__UIT_THEME_STATE__;
+
+    if (!state && typeof window.uitTheme?.getState === 'function') {
+      state = await window.uitTheme.getState().catch(() => null);
+    }
+
+    const themeState = state || {
+      hasTheme: false,
+      enabled: false,
+      themeDir: '',
+      metadata: null,
+      compatibility: null
+    };
+
+    const schemeSelect = document.getElementById('cd-cfg-color-scheme');
+    if (schemeSelect) {
+      schemeSelect.value = localStorage.getItem('uit_theme_mode') || 'system';
+    }
+
+    const iconWrapEl = document.getElementById('cd-cfg-theme-icon-wrap');
+    const iconEl = document.getElementById('cd-cfg-theme-icon');
+    const fallbackIconEl = document.getElementById('cd-cfg-theme-fallback-icon');
+    const nameEl = document.getElementById('cd-cfg-theme-name');
+    const versionEl = document.getElementById('cd-cfg-theme-version');
+    const authorEl = document.getElementById('cd-cfg-theme-author');
+    const descEl = document.getElementById('cd-cfg-theme-desc');
+    const pathEl = document.getElementById('cd-cfg-theme-path');
+    const warnEl = document.getElementById('cd-cfg-theme-warn');
+
+    const toggleBtn = document.getElementById('cd-cfg-theme-toggle-btn');
+    const reloadBtn = document.getElementById('cd-cfg-theme-reload-btn');
+    const selectBtn = document.getElementById('cd-cfg-theme-select-btn');
+    const removeBtn = document.getElementById('cd-cfg-theme-remove-btn');
+
+    const meta = themeState.metadata;
+    const hasTheme = Boolean(themeState.hasTheme && meta);
+    const hasPackIcon = Boolean(hasTheme && meta.iconUrl);
+
+    if (iconWrapEl) {
+      iconWrapEl.classList.toggle('has-pack-icon', hasPackIcon);
+    }
+
+    if (hasTheme) {
+      if (iconEl && fallbackIconEl) {
+        if (hasPackIcon) {
+          iconEl.src = meta.iconUrl;
+          iconEl.hidden = false;
+          fallbackIconEl.hidden = true;
+        } else {
+          iconEl.removeAttribute('src');
+          iconEl.hidden = true;
+          fallbackIconEl.hidden = false;
+        }
+      }
+
+      if (nameEl) {
+        nameEl.textContent = meta.name || 'Gói giao diện tùy chỉnh';
+      }
+
+      if (versionEl) {
+        if (meta.version) {
+          versionEl.textContent = `v${meta.version.replace(/^v/i, '')}`;
+          versionEl.hidden = false;
+        } else {
+          versionEl.textContent = '';
+          versionEl.hidden = true;
+        }
+      }
+
+      if (authorEl) {
+        if (meta.author) {
+          authorEl.textContent = `Tác giả: ${meta.author}`;
+          authorEl.hidden = false;
+        } else {
+          authorEl.textContent = '';
+          authorEl.hidden = true;
+        }
+      }
+
+      if (descEl) {
+        descEl.textContent = meta.description
+          ? meta.description
+          : 'Gói giao diện này không có mô tả.';
+      }
+
+      if (pathEl) {
+        if (themeState.themeDir) {
+          pathEl.textContent = themeState.themeDir;
+          pathEl.title = themeState.themeDir;
+          pathEl.hidden = false;
+        } else {
+          pathEl.textContent = '';
+          pathEl.removeAttribute('title');
+          pathEl.hidden = true;
+        }
+      }
+
+      if (warnEl) {
+        if (themeState.compatibility && !themeState.compatibility.compatible) {
+          warnEl.textContent = `Cảnh báo: Gói giao diện yêu cầu phiên bản ${themeState.compatibility.requiredVersion} (hiện tại: ${themeState.compatibility.appVersion}).`;
+          warnEl.hidden = false;
+        } else {
+          warnEl.textContent = '';
+          warnEl.hidden = true;
+        }
+      }
+    } else {
+      if (iconEl && fallbackIconEl) {
+        iconEl.removeAttribute('src');
+        iconEl.hidden = true;
+        fallbackIconEl.hidden = false;
+      }
+      if (nameEl) nameEl.textContent = 'Giao diện mặc định';
+      if (versionEl) {
+        versionEl.textContent = '';
+        versionEl.hidden = true;
+      }
+      if (authorEl) {
+        authorEl.textContent = '';
+        authorEl.hidden = true;
+      }
+      if (descEl) {
+        descEl.textContent = 'Giao diện mặc định của ứng dụng.';
+      }
+      if (pathEl) {
+        pathEl.textContent = '';
+        pathEl.removeAttribute('title');
+        pathEl.hidden = true;
+      }
+      if (warnEl) {
+        warnEl.textContent = '';
+        warnEl.hidden = true;
+      }
+    }
+
+    if (toggleBtn) {
+      toggleBtn.hidden = !hasTheme;
+      toggleBtn.textContent = themeState.enabled ? 'Tắt giao diện' : 'Bật giao diện';
+    }
+    if (reloadBtn) {
+      reloadBtn.hidden = !hasTheme;
+    }
+    if (selectBtn) {
+      selectBtn.textContent = hasTheme ? 'Đổi thư mục giao diện' : 'Chọn thư mục giao diện';
+      selectBtn.classList.toggle('cd-config-btn-primary', !hasTheme);
+    }
+    if (removeBtn) {
+      removeBtn.hidden = !hasTheme;
+    }
+
+    overlay.__recomputeSectionOffsets?.();
+  };
+
+  window.__uitConfig = {
+    isSemiAnonEnabled,
+    isSemiAnonLocked,
+    getEffectiveProfile,
+    bindTrangChuAnonEditor,
+    syncBodyPrivacyClasses,
+    syncThemeWidget,
+    setCaptureDetected: (capturing) => {
+      hasNativeCaptureBridge = true;
+      externalCaptureDetected = Boolean(capturing);
+      syncBodyPrivacyClasses();
+    },
+    openModal: () => openConfigModal(),
+    closeModal: () => closeConfigModal()
+  };
+
   let initialHardwareAccel = null;
   let lastFocusedElement = null;
+
+  const syncAnonLockState = () => {
+    const locked = isSemiAnonLocked();
+    const anonNameInput = document.getElementById('cd-cfg-anon-name');
+    const anonMetaInput = document.getElementById('cd-cfg-anon-meta');
+    const anonAvatarBtn = document.getElementById('cd-cfg-anon-avatar-btn');
+    const anonResetBtn = document.getElementById('cd-cfg-anon-reset-btn');
+    const anonLockBtn = document.getElementById('cd-cfg-anon-lock-btn');
+
+    if (anonNameInput) anonNameInput.disabled = locked;
+    if (anonMetaInput) anonMetaInput.disabled = locked;
+    if (anonAvatarBtn) anonAvatarBtn.disabled = locked;
+    if (anonResetBtn) anonResetBtn.disabled = locked;
+
+    if (anonLockBtn) {
+      const actionText = locked ? 'Mở khóa chỉnh sửa' : 'Khóa chỉnh sửa';
+      anonLockBtn.setAttribute('aria-pressed', locked ? 'true' : 'false');
+      anonLockBtn.setAttribute('aria-label', actionText);
+      anonLockBtn.title = actionText;
+      anonLockBtn.classList.toggle('is-locked', locked);
+    }
+
+    syncBodyPrivacyClasses();
+  };
 
   const ensureModalMounted = () => {
     let overlay = document.getElementById('cd-config-modal-overlay');
@@ -399,6 +644,7 @@
     const anonEditorBox = document.getElementById('cd-cfg-anon-editor-box');
     const anonNameInput = document.getElementById('cd-cfg-anon-name');
     const anonMetaInput = document.getElementById('cd-cfg-anon-meta');
+    const anonLockBtn = document.getElementById('cd-cfg-anon-lock-btn');
     const anonAvatarBtn = document.getElementById('cd-cfg-anon-avatar-btn');
     const anonAvatarInput = document.getElementById('cd-cfg-anon-avatar-input');
     const anonResetBtn = document.getElementById('cd-cfg-anon-reset-btn');
@@ -415,22 +661,38 @@
       const enabled = semiAnonInput.checked;
       localStorage.setItem(STORAGE_KEYS.semiAnon, enabled ? '1' : '0');
       if (anonEditorBox) anonEditorBox.hidden = !enabled;
+      syncAnonLockState();
       recomputeSectionOffsets();
       refreshProfileView();
     });
 
     anonNameInput?.addEventListener('input', () => {
-      setAnonOverrides({ name: anonNameInput.value });
+      if (isSemiAnonLocked()) return;
+      const cleaned = applySanitizedInputValue(anonNameInput, sanitizeAnonText);
+      setAnonOverrides({ name: cleaned });
       refreshProfileView();
     });
 
     anonMetaInput?.addEventListener('input', () => {
-      setAnonOverrides({ meta: anonMetaInput.value });
+      if (isSemiAnonLocked()) return;
+      const cleaned = applySanitizedInputValue(anonMetaInput, sanitizeAnonMeta);
+      setAnonOverrides({ meta: cleaned });
       refreshProfileView();
     });
 
-    anonAvatarBtn?.addEventListener('click', () => anonAvatarInput?.click());
+    anonLockBtn?.addEventListener('click', () => {
+      const nextLocked = !isSemiAnonLocked();
+      localStorage.setItem(STORAGE_KEYS.anonLocked, nextLocked ? '1' : '0');
+      syncAnonLockState();
+    });
+
+    anonAvatarBtn?.addEventListener('click', () => {
+      if (isSemiAnonLocked()) return;
+      anonAvatarInput?.click();
+    });
+
     anonAvatarInput?.addEventListener('change', () => {
+      if (isSemiAnonLocked()) return;
       const file = anonAvatarInput.files?.[0];
       if (!file) return;
       const reader = new FileReader();
@@ -445,6 +707,7 @@
     });
 
     anonResetBtn?.addEventListener('click', () => {
+      if (isSemiAnonLocked()) return;
       clearAnonOverrides();
       if (anonNameInput) anonNameInput.value = '';
       if (anonMetaInput) anonMetaInput.value = '';
@@ -460,14 +723,77 @@
 
     // Appearance controls
     const schemeSelect = document.getElementById('cd-cfg-color-scheme');
-    schemeSelect?.addEventListener('change', () => {
-      localStorage.setItem('uit_theme_mode', schemeSelect.value);
-      window.__applySavedCustomTheme?.();
+    schemeSelect?.addEventListener('change', async () => {
+      if (typeof window.__setThemeColorScheme === 'function') {
+        await window.__setThemeColorScheme(schemeSelect.value);
+      } else {
+        localStorage.setItem('uit_theme_mode', schemeSelect.value);
+        window.__applySavedCustomTheme?.();
+      }
+      await syncThemeWidget();
     });
 
     const hideSidebarInput = document.getElementById('cd-cfg-hide-sidebar');
     hideSidebarInput?.addEventListener('change', () => {
       document.getElementById('cd-toggle-sidebar-btn')?.click();
+    });
+
+    const applyUpdatedThemePackState = async (nextState) => {
+      if (!nextState) return;
+      window.__UIT_THEME_STATE__ = nextState;
+      if (typeof window.__applyThemeState === 'function') {
+        window.__applyThemeState(nextState);
+      }
+      await syncThemeWidget();
+    };
+
+    const themeToggleBtn = document.getElementById('cd-cfg-theme-toggle-btn');
+    const themeReloadBtn = document.getElementById('cd-cfg-theme-reload-btn');
+    const themeSelectBtn = document.getElementById('cd-cfg-theme-select-btn');
+    const themeRemoveBtn = document.getElementById('cd-cfg-theme-remove-btn');
+
+    themeToggleBtn?.addEventListener('click', async () => {
+      if (typeof window.uitTheme?.setEnabled !== 'function') return;
+      const current = typeof window.__getThemeState === 'function'
+        ? window.__getThemeState()
+        : window.__UIT_THEME_STATE__;
+      const updated = await window.uitTheme.setEnabled(!current?.enabled);
+      if (updated) {
+        await applyUpdatedThemePackState(updated);
+      }
+    });
+
+    themeReloadBtn?.addEventListener('click', async () => {
+      if (typeof window.uitTheme?.reload !== 'function') return;
+      themeReloadBtn.disabled = true;
+      try {
+        const updated = await window.uitTheme.reload();
+        if (updated) {
+          await applyUpdatedThemePackState(updated);
+        }
+      } finally {
+        themeReloadBtn.disabled = false;
+      }
+    });
+
+    themeSelectBtn?.addEventListener('click', async () => {
+      if (typeof window.uitTheme?.selectFolder !== 'function') return;
+      const res = await window.uitTheme.selectFolder();
+      if (res && !res.canceled && res.state) {
+        const suggestedScheme = res.state.metadata?.defaultScheme;
+        if (res.newlyApplied && ['light', 'dark', 'system'].includes(suggestedScheme)) {
+          localStorage.setItem('uit_theme_mode', suggestedScheme);
+        }
+        await applyUpdatedThemePackState(res.state);
+      }
+    });
+
+    themeRemoveBtn?.addEventListener('click', async () => {
+      if (typeof window.uitTheme?.clear !== 'function') return;
+      const updated = await window.uitTheme.clear();
+      if (updated) {
+        await applyUpdatedThemePackState(updated);
+      }
     });
 
     // System & Startup controls
@@ -538,19 +864,17 @@
 
     if (semiAnonInput) semiAnonInput.checked = semiEnabled;
     if (anonEditorBox) anonEditorBox.hidden = !semiEnabled;
-    if (anonNameInput) anonNameInput.value = overrides.name || '';
-    if (anonMetaInput) anonMetaInput.value = overrides.meta || '';
+    if (anonNameInput) anonNameInput.value = sanitizeAnonText(overrides.name || '');
+    if (anonMetaInput) anonMetaInput.value = sanitizeAnonMeta(overrides.meta || '');
     if (maskStatsInput) maskStatsInput.checked = isMaskStatsEnabled();
-
-    const schemeSelect = document.getElementById('cd-cfg-color-scheme');
-    if (schemeSelect) {
-      schemeSelect.value = localStorage.getItem('uit_theme_mode') || 'system';
-    }
+    syncAnonLockState();
 
     const hideSidebarInput = document.getElementById('cd-cfg-hide-sidebar');
     if (hideSidebarInput) {
       hideSidebarInput.checked = localStorage.getItem('uit_sidebar_hidden') === '1';
     }
+
+    await syncThemeWidget();
 
     if (window.uitConfig?.getState) {
       const state = await window.uitConfig.getState();
@@ -600,6 +924,14 @@
     if (searchResults) searchResults.hidden = true;
     if (titlebar) titlebar.classList.remove('is-compact-search-open');
     document.getElementById('cd-search-toggle-btn')?.setAttribute('aria-expanded', 'false');
+
+    const themeDropdown = document.getElementById('cd-theme-dropdown');
+    if (themeDropdown) themeDropdown.hidden = true;
+    document.getElementById('cd-import-theme-btn')?.setAttribute('aria-expanded', 'false');
+
+    const moreDropdown = document.getElementById('cd-more-dropdown');
+    if (moreDropdown) moreDropdown.hidden = true;
+    document.getElementById('cd-more-menu-btn')?.setAttribute('aria-expanded', 'false');
 
     requestAnimationFrame(() => {
       overlay.__recomputeSectionOffsets?.();

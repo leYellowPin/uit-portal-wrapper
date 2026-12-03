@@ -46,14 +46,27 @@
             <div class="cd-config-subpanel-grid">
               <div class="cd-config-field">
                 <label for="cd-cfg-anon-name">Tên hiển thị</label>
-                <input type="text" id="cd-cfg-anon-name" placeholder="Nhập tên thay thế..." />
+                <input type="text" id="cd-cfg-anon-name" maxlength="128" placeholder="Nhập tên thay thế..." />
               </div>
               <div class="cd-config-field">
-                <label for="cd-cfg-anon-meta">Thẻ thông tin (ngăn cách bằng dấu |)</label>
-                <input type="text" id="cd-cfg-anon-meta" placeholder="00000000 | KHMT20xx.y | Chính quy" />
+                <label for="cd-cfg-anon-meta">Thẻ thông tin (tối đa 5 thẻ)</label>
+                <input type="text" id="cd-cfg-anon-meta" maxlength="128" placeholder="00000000 | KHMT20xx.y | Chính quy" />
               </div>
             </div>
             <div class="cd-config-subpanel-actions">
+              <button
+                type="button"
+                id="cd-cfg-anon-lock-btn"
+                class="cd-config-btn cd-config-btn-lock"
+                aria-pressed="false"
+                aria-label="Khóa chỉnh sửa"
+                title="Khóa chỉnh sửa"
+              >
+                <svg class="cd-lock-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path class="cd-lock-shackle" d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  <rect class="cd-lock-body" x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                </svg>
+              </button>
               <button type="button" id="cd-cfg-anon-avatar-btn" class="cd-config-btn">
                 Đổi ảnh đại diện
               </button>
@@ -84,9 +97,9 @@
 
           <div class="cd-config-item">
             <div class="cd-config-item-info">
-              <label class="cd-config-item-label" for="cd-cfg-color-scheme">Bảng màu giao diện</label>
+              <label class="cd-config-item-label" for="cd-cfg-color-scheme">Bảng màu</label>
               <p class="cd-config-item-desc">
-                Đồng bộ trực tiếp với tùy chọn bảng màu trên thanh tiêu đề.
+                Chọn bảng màu hiển thị của ứng dụng.
               </p>
             </div>
             <select id="cd-cfg-color-scheme" class="cd-config-select">
@@ -107,6 +120,58 @@
               <input type="checkbox" id="cd-cfg-hide-sidebar" />
               <span class="cd-switch-slider"></span>
             </label>
+          </div>
+
+          <div class="cd-config-item cd-config-item-stack">
+            <div class="cd-config-item-info">
+              <div class="cd-config-item-label">Gói giao diện</div>
+              <p class="cd-config-item-desc">
+                Quản lý gói giao diện cá nhân.
+              </p>
+            </div>
+
+            <div id="cd-cfg-theme-card" class="cd-config-theme-card">
+              <div class="cd-config-theme-header">
+                <div id="cd-cfg-theme-icon-wrap" class="cd-config-theme-icon-wrap">
+                  <img id="cd-cfg-theme-icon" class="cd-config-theme-icon" alt="" hidden />
+                  <svg id="cd-cfg-theme-fallback-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
+                    <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/>
+                    <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>
+                    <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>
+                    <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
+                  </svg>
+                </div>
+
+                <div class="cd-config-theme-body">
+                  <div class="cd-config-theme-title-row">
+                    <span id="cd-cfg-theme-name" class="cd-config-theme-name">Mặc định</span>
+                    <span id="cd-cfg-theme-version" class="cd-config-theme-badge" hidden></span>
+                  </div>
+                  <div id="cd-cfg-theme-author" class="cd-config-theme-author" hidden></div>
+                  <p id="cd-cfg-theme-desc" class="cd-config-theme-desc">
+                    Giao diện mặc định của ứng dụng.
+                  </p>
+                  <div id="cd-cfg-theme-path" class="cd-config-theme-path" hidden></div>
+                  <div id="cd-cfg-theme-warn" class="cd-config-theme-warn" hidden></div>
+                </div>
+              </div>
+
+              <div class="cd-config-theme-actions">
+                <button type="button" id="cd-cfg-theme-toggle-btn" class="cd-config-btn" hidden>
+                  Tắt giao diện
+                </button>
+                <button type="button" id="cd-cfg-theme-reload-btn" class="cd-config-btn" hidden>
+                  Tải lại gói
+                </button>
+                <button type="button" id="cd-cfg-theme-select-btn" class="cd-config-btn cd-config-btn-primary">
+                  Đổi thư mục
+                </button>
+                <button type="button" id="cd-cfg-theme-remove-btn" class="cd-config-btn cd-config-btn-danger" hidden>
+                  Gỡ gói
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 
