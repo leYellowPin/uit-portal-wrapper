@@ -4,27 +4,37 @@
 
   const STORAGE_KEY_ENABLED = 'uit_cfg_fun_lootbox';
   const STORAGE_KEY_SOUND = 'uit_cfg_fun_lootbox_sound';
+  const STORAGE_KEY_SAVED_DATA = 'uit_grade_lootbox_saved_data_v1';
+  const STORAGE_KEY_UNSEEN_KEYS = 'uit_grade_lootbox_unseen_keys_v1';
   const API_URL = 'https://portal.uit.edu.vn/api/sinh-vien/bang-diem';
 
   const TILE_WIDTH = 148;
   const TILE_GAP = 6;
   const TILE_STEP = TILE_WIDTH + TILE_GAP;
-  const TOTAL_TILES = 42;
-  const WIN_INDEX = 34;
-  const SPIN_DURATION_MS = 4200;
+  const TOTAL_TILES = 52;
+  const WIN_INDEX = 44;
+  const UNLOCK_DURATION_MS = 500;
+  const SPIN_DURATION_MS = 5800;
+  const GOLD_FLIP_DELAY_MS = 320;
+  const INSPECT_TRANSITION_DELAY_MS = 520;
 
   let cachedApiData = null;
   let allRollableItems = [];
   let filteredItems = [];
   const selectedKeys = new Set();
+  const unseenNewKeys = new Set();
+  let syncInFlight = null;
+  let hasSyncedThisSession = false;
 
   let rollQueue = [];
   let rollResults = [];
   let currentRollIdx = 0;
   let isSpinning = false;
   let spinRafId = null;
+  let stageTimers = [];
   let skipActiveSpinFn = null;
   let audioCtx = null;
+  let cachedNoiseBuffer = null;
 
   const isFeatureEnabled = () => localStorage.getItem(STORAGE_KEY_ENABLED) === '1';
   const isSoundEnabled = () => localStorage.getItem(STORAGE_KEY_SOUND) !== '0';
@@ -32,62 +42,331 @@
   const hasNonEmptyValue = (val) =>
     val !== null && val !== undefined && String(val).trim() !== '';
 
-  const getRarityClass = (rawScore) => {
+  const parseNumericScore = (rawScore) => {
     const num = Number.parseFloat(String(rawScore).replace(',', '.'));
-    if (Number.isNaN(num)) return 'cd-lb-rarity-blue';
-    if (num >= 9.0) return 'cd-lb-rarity-gold';
-    if (num >= 8.0) return 'cd-lb-rarity-red';
-    if (num >= 7.0) return 'cd-lb-rarity-pink';
-    if (num >= 5.5) return 'cd-lb-rarity-purple';
-    if (num >= 5.0) return 'cd-lb-rarity-blue';
-    return 'cd-lb-rarity-gray';
+    return Number.isNaN(num) ? null : num;
   };
 
-  const playTickSound = () => {
-    if (!isSoundEnabled()) return;
+  const getRarityInfo = (rawScore) => {
+    const num = parseNumericScore(rawScore);
+    if (num === null) {
+      return {
+        rarityClass: 'cd-lb-rarity-blue',
+        tierLabel: 'Mil-Spec',
+        isGold: false
+      };
+    }
+    if (num >= 9.0) {
+      return {
+        rarityClass: 'cd-lb-rarity-gold',
+        tierLabel: 'Exceedingly Rare',
+        isGold: true
+      };
+    }
+    if (num >= 8.0) {
+      return {
+        rarityClass: 'cd-lb-rarity-red',
+        tierLabel: 'Covert',
+        isGold: false
+      };
+    }
+    if (num >= 7.0) {
+      return {
+        rarityClass: 'cd-lb-rarity-pink',
+        tierLabel: 'Classified',
+        isGold: false
+      };
+    }
+    if (num >= 5.5) {
+      return {
+        rarityClass: 'cd-lb-rarity-purple',
+        tierLabel: 'Restricted',
+        isGold: false
+      };
+    }
+    if (num >= 5.0) {
+      return {
+        rarityClass: 'cd-lb-rarity-blue',
+        tierLabel: 'Mil-Spec',
+        isGold: false
+      };
+    }
+    return {
+      rarityClass: 'cd-lb-rarity-gray',
+      tierLabel: 'Consumer Grade',
+      isGold: false
+    };
+  };
+
+  const getWearCondition = (rawScore) => {
+    const num = parseNumericScore(rawScore);
+    if (num === null) return 'Standard Issue';
+    if (num >= 9.5) return 'Factory New';
+    if (num >= 8.0) return 'Minimal Wear';
+    if (num >= 6.5) return 'Field-Tested';
+    if (num >= 5.0) return 'Well-Worn';
+    return 'Battle-Scarred';
+  };
+
+  const readSavedSnapshot = () => {
     try {
-      const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextCtor) return;
-      if (!audioCtx) audioCtx = new AudioContextCtor();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const raw = localStorage.getItem(STORAGE_KEY_SAVED_DATA);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      return {
+        savedAt: Number(parsed.savedAt) || 0,
+        gradeMap: parsed.gradeMap && typeof parsed.gradeMap === 'object' ? parsed.gradeMap : null
+      };
+    } catch {
+      return null;
+    }
+  };
 
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(880, now);
-      osc.frequency.exponentialRampToValueAtTime(420, now + 0.018);
+  const writeSavedSnapshot = (gradeMap) => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY_SAVED_DATA,
+        JSON.stringify({
+          savedAt: Date.now(),
+          gradeMap
+        })
+      );
+    } catch (err) {
+      console.warn('[GradeLootbox] Failed to save grade snapshot:', err);
+    }
+  };
 
-      gain.gain.setValueAtTime(0.04, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
-
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.022);
+  const loadUnseenKeysFromStorage = () => {
+    unseenNewKeys.clear();
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_UNSEEN_KEYS);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        parsed.forEach((k) => {
+          if (typeof k === 'string' && k) unseenNewKeys.add(k);
+        });
+      }
     } catch {}
   };
 
-  const playRevealSound = () => {
-    if (!isSoundEnabled()) return;
+  const saveUnseenKeysToStorage = () => {
+    try {
+      localStorage.setItem(STORAGE_KEY_UNSEEN_KEYS, JSON.stringify(Array.from(unseenNewKeys)));
+    } catch {}
+  };
+
+  const buildGradeMapFromItems = (items) => {
+    const map = {};
+    items.forEach((item) => {
+      map[item.key] = String(item.score).trim();
+    });
+    return map;
+  };
+
+  const syncTriggerButtonBadge = () => {
+    const badgeEl = document.getElementById('cd-grade-lootbox-badge');
+    const btn = document.getElementById('cd-grade-lootbox-trigger-btn');
+    const count = unseenNewKeys.size;
+
+    if (badgeEl) {
+      if (count > 0) {
+        badgeEl.textContent = count > 99 ? '99+' : String(count);
+        badgeEl.hidden = false;
+      } else {
+        badgeEl.textContent = '';
+        badgeEl.hidden = true;
+      }
+    }
+
+    if (btn) {
+      btn.title = count > 0 ? `Mở hộp điểm (${count} kết quả mới)` : 'Mở hộp điểm';
+      btn.setAttribute(
+        'aria-label',
+        count > 0 ? `Mở hộp điểm (${count} kết quả mới)` : 'Mở hộp điểm'
+      );
+    }
+  };
+
+  const ensureAudioContext = () => {
+    if (!isSoundEnabled()) return null;
     try {
       const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextCtor) return;
+      if (!AudioContextCtor) return null;
       if (!audioCtx) audioCtx = new AudioContextCtor();
       if (audioCtx.state === 'suspended') audioCtx.resume();
+      if (!cachedNoiseBuffer) {
+        const length = Math.max(1, Math.floor(audioCtx.sampleRate * 0.04));
+        const buffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i += 1) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        cachedNoiseBuffer = buffer;
+      }
+      return audioCtx;
+    } catch {
+      return null;
+    }
+  };
 
-      const now = audioCtx.currentTime;
-      [523.25, 783.99].forEach((freq, i) => {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + i * 0.09);
-        gain.gain.setValueAtTime(0.06, now + i * 0.09);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.28);
+  const playUnlockSound = (stage = 0) => {
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      const baseFreq = stage === 0 ? 1280 : 1640;
+      osc.frequency.setValueAtTime(baseFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.45, now + 0.025);
+
+      gain.gain.setValueAtTime(0.032, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.03);
+    } catch {}
+  };
+
+  const playTickSound = (progress = 0) => {
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const clamped = Math.max(0, Math.min(1, progress));
+      const startFreq = 960 - clamped * 280;
+
+      const osc = ctx.createOscillator();
+      const oscGain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(startFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(startFreq * 0.48, now + 0.016);
+
+      oscGain.gain.setValueAtTime(0.036, now);
+      oscGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
+
+      osc.connect(oscGain);
+      oscGain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.02);
+
+      if (cachedNoiseBuffer) {
+        const noise = ctx.createBufferSource();
+        noise.buffer = cachedNoiseBuffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(2400 - clamped * 500, now);
+        filter.Q.setValueAtTime(2.4, now);
+
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.025, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.006);
+
+        noise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(ctx.destination);
+        noise.start(now);
+        noise.stop(now + 0.008);
+      }
+    } catch {}
+  };
+
+  const playRevealSound = (rawScore) => {
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const num = parseNumericScore(rawScore);
+
+      if (num !== null && num >= 9.0) {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+        notes.forEach((freq, i) => {
+          const offset = i * 0.065;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(freq, now + offset);
+
+          gain.gain.setValueAtTime(0.055, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.48);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.5);
+        });
+        return;
+      }
+
+      if (num !== null && num >= 8.0) {
+        const subOsc = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        subOsc.type = 'sine';
+        subOsc.frequency.setValueAtTime(118, now);
+        subOsc.frequency.exponentialRampToValueAtTime(48, now + 0.34);
+        subGain.gain.setValueAtTime(0.09, now);
+        subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+        subOsc.connect(subGain);
+        subGain.connect(ctx.destination);
+        subOsc.start(now);
+        subOsc.stop(now + 0.38);
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(420, now);
+        filter.frequency.exponentialRampToValueAtTime(2200, now + 0.36);
+
+        [220, 222.5, 329.63].forEach((freq) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.024, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.44);
+        });
+        return;
+      }
+
+      if (num === null || num >= 5.5) {
+        [523.25, 783.99].forEach((freq, i) => {
+          const offset = i * 0.085;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + offset);
+          gain.gain.setValueAtTime(0.058, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.3);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.32);
+        });
+        return;
+      }
+
+      [349.23, 261.63].forEach((freq, i) => {
+        const offset = i * 0.095;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + offset);
+        gain.gain.setValueAtTime(0.048, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.24);
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now + i * 0.09);
-        osc.stop(now + i * 0.09 + 0.3);
+        gain.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.26);
       });
     } catch {}
   };
@@ -97,25 +376,20 @@
     const btn = document.getElementById('cd-lb-sound-btn');
     const onIcon = document.getElementById('cd-lb-sound-on-icon');
     const offIcon = document.getElementById('cd-lb-sound-off-icon');
-    if (btn) btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
-    if (onIcon) onIcon.hidden = !enabled;
-    if (offIcon) offIcon.hidden = enabled;
-  };
-
-  const syncTriggerButtonVisibility = () => {
-    const enabled = isFeatureEnabled();
-    document.body?.classList.toggle('cd-fun-lootbox-enabled', enabled);
-    const btn = document.getElementById('cd-grade-lootbox-trigger-btn');
     if (btn) {
-      btn.hidden = !enabled;
-      if (btn.dataset.lbBound !== '1') {
-        btn.dataset.lbBound = '1';
-        btn.addEventListener('click', () => openLootboxModal());
-      }
+      btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+      btn.classList.toggle('is-muted', !enabled);
+      btn.title = enabled ? 'Âm thanh: Bật' : 'Âm thanh: Tắt';
+    }
+    if (onIcon) {
+      onIcon.hidden = !enabled;
+      onIcon.style.setProperty('display', enabled ? 'block' : 'none', 'important');
+    }
+    if (offIcon) {
+      offIcon.hidden = enabled;
+      offIcon.style.setProperty('display', enabled ? 'none' : 'block', 'important');
     }
   };
-
-  window.__syncGradeLootboxButton = syncTriggerButtonVisibility;
 
   const parseEligibleItems = (payload) => {
     const groups = Array.isArray(payload?.bySemester?.semester_groups)
@@ -143,7 +417,10 @@
 
         const code = String(subj.subject_code || '').trim();
         const name = String(subj.subject_name || code || 'Môn học').trim();
-        const baseId = String(subj.id || `${code}-${gIdx}-${sIdx}`);
+        const rawId = hasNonEmptyValue(subj.id) ? String(subj.id).trim() : '';
+        const baseId = rawId || code || `${name}-${sIdx}`;
+        const rawCredits = subj.credits ?? subj.so_tc ?? subj.tin_chi ?? subj.tc;
+        const credits = hasNonEmptyValue(rawCredits) ? String(rawCredits).trim() : '';
 
         if (hasMidterm) {
           items.push({
@@ -152,6 +429,7 @@
             semesterLabel: semLabel,
             subjectCode: code,
             subjectName: name,
+            credits,
             gradeType: 'midterm',
             gradeTypeLabel: 'Giữa kỳ',
             score: String(subj.midterm_score).trim()
@@ -165,6 +443,7 @@
             semesterLabel: semLabel,
             subjectCode: code,
             subjectName: name,
+            credits,
             gradeType: 'final',
             gradeTypeLabel: 'Cuối kỳ',
             score: String(rawFinal).trim()
@@ -176,8 +455,23 @@
     return items;
   };
 
-  const fetchGradesPayload = async (forceRefresh = false) => {
-    if (!forceRefresh && cachedApiData) return cachedApiData;
+  const hydrateFromLocalSnapshot = () => {
+    loadUnseenKeysFromStorage();
+    const saved = readSavedSnapshot();
+    if (saved?.gradeMap) {
+      const validKeys = new Set(Object.keys(saved.gradeMap));
+      let pruned = false;
+      Array.from(unseenNewKeys).forEach((k) => {
+        if (!validKeys.has(k)) {
+          unseenNewKeys.delete(k);
+          pruned = true;
+        }
+      });
+      if (pruned) saveUnseenKeysToStorage();
+    }
+  };
+
+  const fetchGradesFromApi = async () => {
     const res = await fetch(API_URL, {
       method: 'GET',
       credentials: 'include',
@@ -186,10 +480,81 @@
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    const data = await res.json();
-    cachedApiData = data;
-    return data;
+    return res.json();
   };
+
+  const syncAndCheckNewGrades = async (forceRefresh = false) => {
+    if (syncInFlight) return syncInFlight;
+    if (!forceRefresh && hasSyncedThisSession && cachedApiData) {
+      return cachedApiData;
+    }
+
+    syncInFlight = (async () => {
+      const freshPayload = await fetchGradesFromApi();
+      const freshItems = parseEligibleItems(freshPayload);
+      const nextGradeMap = buildGradeMapFromItems(freshItems);
+      const saved = readSavedSnapshot();
+      const prevGradeMap = saved?.gradeMap || null;
+
+      const validKeys = new Set(freshItems.map((i) => i.key));
+      Array.from(unseenNewKeys).forEach((k) => {
+        if (!validKeys.has(k)) unseenNewKeys.delete(k);
+      });
+
+      if (prevGradeMap) {
+        freshItems.forEach((item) => {
+          const prevScore = prevGradeMap[item.key];
+          if (prevScore === undefined || String(prevScore) !== String(item.score)) {
+            unseenNewKeys.add(item.key);
+          }
+        });
+      }
+
+      saveUnseenKeysToStorage();
+      writeSavedSnapshot(nextGradeMap);
+
+      cachedApiData = freshPayload;
+      allRollableItems = freshItems;
+      hasSyncedThisSession = true;
+
+      Array.from(selectedKeys).forEach((k) => {
+        if (!validKeys.has(k)) selectedKeys.delete(k);
+      });
+
+      syncTriggerButtonBadge();
+
+      const overlay = document.getElementById('cd-lootbox-modal-overlay');
+      if (overlay && !overlay.hidden && (overlay.dataset.view || 'select') === 'select') {
+        populateSemesterSelect();
+        renderSubjectChecklist();
+      }
+
+      return freshPayload;
+    })().finally(() => {
+      syncInFlight = null;
+    });
+
+    return syncInFlight;
+  };
+
+  const syncTriggerButtonVisibility = () => {
+    const enabled = isFeatureEnabled();
+    document.body?.classList.toggle('cd-fun-lootbox-enabled', enabled);
+    const btn = document.getElementById('cd-grade-lootbox-trigger-btn');
+    if (btn) {
+      btn.hidden = !enabled;
+      if (btn.dataset.lbBound !== '1') {
+        btn.dataset.lbBound = '1';
+        btn.addEventListener('click', () => openLootboxModal());
+      }
+    }
+    syncTriggerButtonBadge();
+    if (enabled && !hasSyncedThisSession && !syncInFlight) {
+      syncAndCheckNewGrades(false).catch(() => {});
+    }
+  };
+
+  window.__syncGradeLootboxButton = syncTriggerButtonVisibility;
 
   const populateSemesterSelect = () => {
     const semSelect = document.getElementById('cd-lb-semester-select');
@@ -283,7 +648,9 @@
 
       const metaEl = document.createElement('div');
       metaEl.className = 'cd-lb-subject-meta';
-      metaEl.textContent = item.semesterLabel;
+      metaEl.textContent = item.credits
+        ? `${item.semesterLabel} - ${item.credits} tín chỉ`
+        : item.semesterLabel;
 
       info.appendChild(nameEl);
       info.appendChild(metaEl);
@@ -297,8 +664,14 @@
       const typeBadge = document.createElement('span');
       typeBadge.className = 'cd-lb-badge cd-lb-badge-accent';
       typeBadge.textContent = item.gradeTypeLabel;
-
       right.appendChild(typeBadge);
+
+      if (unseenNewKeys.has(item.key)) {
+        const notifBadge = document.createElement('span');
+        notifBadge.className = 'cd-lb-notif-badge';
+        notifBadge.textContent = '!';
+        right.appendChild(notifBadge);
+      }
 
       row.appendChild(left);
       row.appendChild(right);
@@ -332,7 +705,15 @@
     if (selectView) selectView.hidden = viewName !== 'select';
     if (stageView) stageView.hidden = viewName !== 'stage';
     if (summaryView) summaryView.hidden = viewName !== 'summary';
+
+    if (viewName === 'select') {
+      renderSubjectChecklist();
+    }
   };
+
+  const formatScore = (val) => (Number.isInteger(val) ? String(val) : val.toFixed(1));
+
+  const generateGoldScore = () => formatScore(9.0 + Math.floor(Math.random() * 3) * 0.5);
 
   const generateDecoyScore = () => {
     const roll = Math.random();
@@ -348,21 +729,61 @@
     } else {
       val = 2.0 + Math.floor(Math.random() * 6) * 0.5;
     }
-    return Number.isInteger(val) ? String(val) : val.toFixed(1);
+    return formatScore(val);
+  };
+
+  const createMysteryStarSvg = () => {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('width', '34');
+    svg.setAttribute('height', '34');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'currentColor');
+    svg.setAttribute('aria-hidden', 'true');
+
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute(
+      'd',
+      'M12 2l2.92 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.08-1.01L12 2z'
+    );
+    svg.appendChild(path);
+    return svg;
   };
 
   const buildReelTile = (scoreText, isWinnerTile) => {
-    const rarityClass = getRarityClass(scoreText);
+    const rarity = getRarityInfo(scoreText);
     const tile = document.createElement('div');
-    tile.className = `cd-lb-tile ${rarityClass}`;
+    tile.className = `cd-lb-tile ${rarity.rarityClass}`;
     if (isWinnerTile) tile.dataset.winnerTile = '1';
 
     const scoreEl = document.createElement('div');
     scoreEl.className = 'cd-lb-tile-score';
     scoreEl.textContent = scoreText;
 
+    if (rarity.isGold) {
+      tile.classList.add('is-mystery');
+      scoreEl.hidden = true;
+
+      const emblem = document.createElement('div');
+      emblem.className = 'cd-lb-mystery-emblem';
+      emblem.appendChild(createMysteryStarSvg());
+
+      const label = document.createElement('span');
+      label.className = 'cd-lb-mystery-label';
+      label.textContent = 'Rare Item';
+      emblem.appendChild(label);
+
+      tile.appendChild(emblem);
+    }
+
     tile.appendChild(scoreEl);
     return tile;
+  };
+
+  const scheduleStageTimer = (fn, delayMs) => {
+    const id = window.setTimeout(fn, delayMs);
+    stageTimers.push(id);
+    return id;
   };
 
   const stopActiveAnimation = () => {
@@ -370,28 +791,65 @@
       cancelAnimationFrame(spinRafId);
       spinRafId = null;
     }
+    stageTimers.forEach((id) => clearTimeout(id));
+    stageTimers = [];
     isSpinning = false;
     skipActiveSpinFn = null;
     document.getElementById('cd-lb-reel-track')?.classList.remove('is-spinning');
+    document.getElementById('cd-lb-reel-needle')?.classList.remove('is-snapping');
+    const unlockBanner = document.getElementById('cd-lb-unlock-banner');
+    if (unlockBanner) unlockBanner.hidden = true;
   };
 
-  const finishCurrentSpin = (item, targetX) => {
-    stopActiveAnimation();
-    const track = document.getElementById('cd-lb-reel-track');
-    if (track) {
-      track.style.transform = `translate3d(${targetX}px, 0, 0)`;
-      const winnerTile = track.querySelector('[data-winner-tile="1"]');
-      winnerTile?.classList.add('is-winner');
+  const populateInspectCard = (item) => {
+    const rarity = getRarityInfo(item.score);
+    const wear = getWearCondition(item.score);
+    const num = parseNumericScore(item.score);
+
+    const card = document.getElementById('cd-lb-inspect-card');
+    if (card) {
+      card.className = `cd-lb-inspect-card ${rarity.rarityClass}`;
     }
 
-    playRevealSound();
+    const tierEl = document.getElementById('cd-lb-inspect-tier');
+    const wearEl = document.getElementById('cd-lb-inspect-wear');
+    const scoreEl = document.getElementById('cd-lb-inspect-score');
+    const subjectEl = document.getElementById('cd-lb-inspect-subject');
+    const metaEl = document.getElementById('cd-lb-inspect-meta');
+    const readoutEl = document.getElementById('cd-lb-float-readout');
+    const markerEl = document.getElementById('cd-lb-float-marker');
 
-    const revealInfo = document.getElementById('cd-lb-reveal-info');
-    const revealSubject = document.getElementById('cd-lb-reveal-subject');
-    if (revealSubject) {
-      revealSubject.textContent = `${item.subjectCode} - ${item.subjectName} (${item.gradeTypeLabel})`;
+    if (tierEl) tierEl.textContent = rarity.tierLabel;
+    if (wearEl) wearEl.textContent = wear;
+    if (scoreEl) scoreEl.textContent = item.score;
+    if (subjectEl) subjectEl.textContent = `${item.subjectCode} - ${item.subjectName}`;
+
+    if (metaEl) {
+      const parts = [item.gradeTypeLabel, item.semesterLabel];
+      if (item.credits) parts.push(`${item.credits} tín chỉ`);
+      metaEl.textContent = parts.join(' - ');
     }
-    if (revealInfo) revealInfo.hidden = false;
+
+    const pct = num === null ? 50 : Math.max(0, Math.min(100, (num / 10) * 100));
+    if (readoutEl) {
+      readoutEl.textContent = num === null ? item.score : `${num.toFixed(2)} / 10.00`;
+    }
+    if (markerEl) {
+      markerEl.style.left = `${pct}%`;
+    }
+  };
+
+  const revealInspectShowcase = (item) => {
+    const viewport = document.getElementById('cd-lb-reel-viewport');
+    const inspectCard = document.getElementById('cd-lb-inspect-card');
+    if (viewport) viewport.hidden = true;
+    populateInspectCard(item);
+    if (inspectCard) inspectCard.hidden = false;
+
+    if (unseenNewKeys.delete(item.key)) {
+      saveUnseenKeysToStorage();
+      syncTriggerButtonBadge();
+    }
 
     if (!rollResults.some((r) => r.key === item.key)) {
       rollResults.push(item);
@@ -408,9 +866,57 @@
       if (isLast) {
         nextBtn.textContent = rollQueue.length > 1 ? 'Xem tổng kết' : 'Mở lại';
       } else {
-        nextBtn.textContent = `Tiếp theo (${currentRollIdx + 2}/${rollQueue.length})`;
+        nextBtn.textContent = 'Mở tiếp';
       }
     }
+  };
+
+  const finishCurrentSpin = (item, targetX, immediateSkip = false) => {
+    stopActiveAnimation();
+
+    const rarity = getRarityInfo(item.score);
+    const track = document.getElementById('cd-lb-reel-track');
+    const needle = document.getElementById('cd-lb-reel-needle');
+    const winnerTile = track?.querySelector('[data-winner-tile="1"]') || null;
+
+    if (track) {
+      track.style.transform = `translate3d(${targetX}px, 0, 0)`;
+    }
+    if (needle) {
+      needle.classList.add('is-snapping');
+    }
+    if (winnerTile) {
+      winnerTile.classList.add('is-winner');
+    }
+
+    if (immediateSkip) {
+      playRevealSound(item.score);
+      revealInspectShowcase(item);
+      return;
+    }
+
+    if (rarity.isGold && winnerTile) {
+      scheduleStageTimer(() => {
+        winnerTile.classList.remove('is-mystery');
+        winnerTile.classList.add('is-gold-pop');
+        const emblem = winnerTile.querySelector('.cd-lb-mystery-emblem');
+        const scoreEl = winnerTile.querySelector('.cd-lb-tile-score');
+        if (emblem) emblem.hidden = true;
+        if (scoreEl) scoreEl.hidden = false;
+
+        playRevealSound(item.score);
+
+        scheduleStageTimer(() => {
+          revealInspectShowcase(item);
+        }, INSPECT_TRANSITION_DELAY_MS + 180);
+      }, GOLD_FLIP_DELAY_MS);
+      return;
+    }
+
+    playRevealSound(item.score);
+    scheduleStageTimer(() => {
+      revealInspectShowcase(item);
+    }, INSPECT_TRANSITION_DELAY_MS);
   };
 
   const startSpinForIndex = (idx) => {
@@ -421,24 +927,38 @@
 
     showView('stage');
 
-    const revealInfo = document.getElementById('cd-lb-reveal-info');
+    const unlockBanner = document.getElementById('cd-lb-unlock-banner');
+    const inspectCard = document.getElementById('cd-lb-inspect-card');
     const skipBtn = document.getElementById('cd-lb-skip-btn');
     const backBtn = document.getElementById('cd-lb-back-to-list-btn');
     const nextBtn = document.getElementById('cd-lb-next-btn');
     const viewport = document.getElementById('cd-lb-reel-viewport');
     const track = document.getElementById('cd-lb-reel-track');
 
-    if (revealInfo) revealInfo.hidden = true;
+    if (inspectCard) inspectCard.hidden = true;
+    if (viewport) viewport.hidden = false;
+    if (unlockBanner) unlockBanner.hidden = false;
     if (skipBtn) skipBtn.hidden = false;
     if (backBtn) backBtn.hidden = true;
     if (nextBtn) nextBtn.hidden = true;
 
     if (!viewport || !track) return;
 
+    const winnerRarity = getRarityInfo(item.score);
+    const nearMissOffset =
+      !winnerRarity.isGold && Math.random() < 0.45 ? (Math.random() < 0.5 ? -1 : 1) : 0;
+
     const frag = document.createDocumentFragment();
     for (let i = 0; i < TOTAL_TILES; i += 1) {
       const isWinner = i === WIN_INDEX;
-      const scoreText = isWinner ? item.score : generateDecoyScore();
+      let scoreText;
+      if (isWinner) {
+        scoreText = item.score;
+      } else if (nearMissOffset !== 0 && i === WIN_INDEX + nearMissOffset) {
+        scoreText = generateGoldScore();
+      } else {
+        scoreText = generateDecoyScore();
+      }
       frag.appendChild(buildReelTile(scoreText, isWinner));
     }
     track.replaceChildren(frag);
@@ -449,45 +969,55 @@
     const targetX = Math.round(viewportWidth / 2 - (winCenter + jitter));
     const startX = Math.round(viewportWidth / 2 - TILE_WIDTH / 2);
 
-    track.classList.add('is-spinning');
     track.style.transform = `translate3d(${startX}px, 0, 0)`;
 
     isSpinning = true;
-    skipActiveSpinFn = () => finishCurrentSpin(item, targetX);
+    skipActiveSpinFn = () => finishCurrentSpin(item, targetX, true);
     if (skipBtn) skipBtn.onclick = skipActiveSpinFn;
 
-    const startTime = performance.now();
-    let lastTickBucket = -1;
-    let lastRenderedX = startX;
+    playUnlockSound(0);
+    scheduleStageTimer(() => {
+      if (isSpinning) playUnlockSound(1);
+    }, Math.round(UNLOCK_DURATION_MS * 0.48));
 
-    const step = (now) => {
+    scheduleStageTimer(() => {
       if (!isSpinning) return;
-      const elapsed = now - startTime;
-      const t = Math.min(1, elapsed / SPIN_DURATION_MS);
-      const eased = 1 - Math.pow(1 - t, 4.2);
-      const currentX = startX + (targetX - startX) * eased;
-      const snappedX = Math.round(currentX * 2) / 2;
+      if (unlockBanner) unlockBanner.hidden = true;
+      track.classList.add('is-spinning');
 
-      if (snappedX !== lastRenderedX) {
-        lastRenderedX = snappedX;
-        track.style.transform = `translate3d(${snappedX}px, 0, 0)`;
-      }
+      const startTime = performance.now();
+      let lastTickBucket = -1;
+      let lastRenderedX = startX;
 
-      const centerOffset = viewportWidth / 2 - currentX;
-      const bucket = Math.floor(centerOffset / TILE_STEP);
-      if (bucket !== lastTickBucket) {
-        lastTickBucket = bucket;
-        playTickSound();
-      }
+      const step = (now) => {
+        if (!isSpinning) return;
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / SPIN_DURATION_MS);
+        const eased = 1 - Math.pow(1 - t, 4.5);
+        const currentX = startX + (targetX - startX) * eased;
+        const snappedX = Math.round(currentX * 2) / 2;
 
-      if (t < 1) {
-        spinRafId = requestAnimationFrame(step);
-      } else {
-        finishCurrentSpin(item, targetX);
-      }
-    };
+        if (snappedX !== lastRenderedX) {
+          lastRenderedX = snappedX;
+          track.style.transform = `translate3d(${snappedX}px, 0, 0)`;
+        }
 
-    spinRafId = requestAnimationFrame(step);
+        const centerOffset = viewportWidth / 2 - currentX;
+        const bucket = Math.floor(centerOffset / TILE_STEP);
+        if (bucket !== lastTickBucket) {
+          lastTickBucket = bucket;
+          playTickSound(t);
+        }
+
+        if (t < 1) {
+          spinRafId = requestAnimationFrame(step);
+        } else {
+          finishCurrentSpin(item, targetX, false);
+        }
+      };
+
+      spinRafId = requestAnimationFrame(step);
+    }, UNLOCK_DURATION_MS);
   };
 
   const renderSummaryView = () => {
@@ -497,19 +1027,30 @@
 
     gridEl.replaceChildren();
     rollResults.forEach((item) => {
-      const rarityClass = getRarityClass(item.score);
+      const rarity = getRarityInfo(item.score);
+      const wear = getWearCondition(item.score);
       const row = document.createElement('div');
-      row.className = `cd-lb-summary-item ${rarityClass}`;
+      row.className = `cd-lb-summary-item ${rarity.rarityClass}`;
+
+      const info = document.createElement('div');
+      info.className = 'cd-lb-summary-item-info';
 
       const title = document.createElement('div');
       title.className = 'cd-lb-summary-item-title';
       title.textContent = `${item.subjectCode} - ${item.subjectName} (${item.gradeTypeLabel})`;
 
+      const sub = document.createElement('div');
+      sub.className = 'cd-lb-summary-item-sub';
+      sub.textContent = `${rarity.tierLabel} - ${wear}`;
+
+      info.appendChild(title);
+      info.appendChild(sub);
+
       const score = document.createElement('div');
       score.className = 'cd-lb-summary-item-score';
       score.textContent = item.score;
 
-      row.appendChild(title);
+      row.appendChild(info);
       row.appendChild(score);
       gridEl.appendChild(row);
     });
@@ -517,7 +1058,11 @@
 
   const loadAndRenderSubjects = async (forceRefresh = false) => {
     const listEl = document.getElementById('cd-lb-subject-list');
-    if (listEl) {
+
+    if (cachedApiData && allRollableItems.length > 0) {
+      populateSemesterSelect();
+      renderSubjectChecklist();
+    } else if (listEl) {
       listEl.replaceChildren();
       const loading = document.createElement('div');
       loading.className = 'cd-lb-empty';
@@ -526,16 +1071,11 @@
     }
 
     try {
-      const payload = await fetchGradesPayload(forceRefresh);
-      allRollableItems = parseEligibleItems(payload);
-      const validKeys = new Set(allRollableItems.map((i) => i.key));
-      Array.from(selectedKeys).forEach((k) => {
-        if (!validKeys.has(k)) selectedKeys.delete(k);
-      });
+      await syncAndCheckNewGrades(forceRefresh);
       populateSemesterSelect();
       renderSubjectChecklist();
     } catch {
-      if (listEl) {
+      if (!cachedApiData && listEl) {
         listEl.replaceChildren();
         const errEl = document.createElement('div');
         errEl.className = 'cd-lb-empty';
@@ -653,5 +1193,26 @@
     }
   }, true);
 
+  const watchTriggerMount = () => {
+    const root = document.documentElement;
+    if (!root) return;
+    const observer = new MutationObserver(() => {
+      const btn = document.getElementById('cd-grade-lootbox-trigger-btn');
+      const badge = document.getElementById('cd-grade-lootbox-badge');
+      if (!btn) return;
+      const expectedHidden = unseenNewKeys.size === 0;
+      if (btn.dataset.lbBound !== '1' || (badge && badge.hidden !== expectedHidden)) {
+        syncTriggerButtonVisibility();
+      }
+    });
+    observer.observe(root, { childList: true, subtree: true });
+  };
+
+  hydrateFromLocalSnapshot();
   syncTriggerButtonVisibility();
+  watchTriggerMount();
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncTriggerButtonVisibility, { once: true });
+  }
 })();

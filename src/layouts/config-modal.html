@@ -6,278 +6,295 @@
     aria-modal="true"
     aria-labelledby="cd-config-modal-title"
   >
-    <aside id="cd-config-sidebar" class="cd-config-sidebar" aria-label="Danh mục cài đặt">
-      <div class="cd-config-sidebar-header">
-        <span id="cd-config-modal-title" class="cd-config-sidebar-title">CÀI ĐẶT ỨNG DỤNG</span>
+    <div class="cd-config-header">
+      <div class="cd-config-header-left">
+        <svg class="cd-config-header-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+        <h2 id="cd-config-modal-title" class="cd-config-title">Cài đặt ứng dụng</h2>
       </div>
-      <nav id="cd-config-nav" class="cd-config-nav">
-        <button type="button" class="cd-config-tab is-active" data-target="cd-cfg-sec-privacy">
-          Quyền riêng tư
-        </button>
-        <button type="button" class="cd-config-tab" data-target="cd-cfg-sec-appearance">
-          Giao diện & Hiển thị
-        </button>
-        <button type="button" class="cd-config-tab" data-target="cd-cfg-sec-system">
-          Hệ thống & Ứng dụng
-        </button>
-        <button type="button" class="cd-config-tab" data-target="cd-cfg-sec-fun">
-          Giải trí
-        </button>
-      </nav>
-    </aside>
-
-    <div id="cd-config-main" class="cd-config-main">
-      <div id="cd-config-content" class="cd-config-content">
-        <!-- Section 1: Privacy -->
-        <section id="cd-cfg-sec-privacy" class="cd-config-section" data-section="cd-cfg-sec-privacy">
-          <h2 class="cd-config-section-title">Quyền riêng tư</h2>
-
-          <div class="cd-config-item">
-            <div class="cd-config-item-info">
-              <label class="cd-config-item-label" for="cd-cfg-semi-anon">Chế độ bán ẩn danh</label>
-              <p class="cd-config-item-desc">
-                Cho phép chỉnh sửa trực tiếp một số thông tin trên Trang chủ (Client-side).
-              </p>
-            </div>
-            <label class="cd-switch">
-              <input type="checkbox" id="cd-cfg-semi-anon" />
-              <span class="cd-switch-slider"></span>
-            </label>
-          </div>
-
-          <div id="cd-cfg-anon-editor-box" class="cd-config-subpanel" hidden>
-            <div class="cd-config-subpanel-grid">
-              <div class="cd-config-field">
-                <label for="cd-cfg-anon-name">Tên hiển thị</label>
-                <input type="text" id="cd-cfg-anon-name" maxlength="128" placeholder="Nhập tên thay thế..." />
-              </div>
-              <div class="cd-config-field">
-                <label for="cd-cfg-anon-meta">Thẻ thông tin (tối đa 5 thẻ)</label>
-                <input type="text" id="cd-cfg-anon-meta" maxlength="128" placeholder="00000000 | KHMT20xx.y | Chính quy" />
-              </div>
-            </div>
-            <div class="cd-config-subpanel-actions">
-              <button
-                type="button"
-                id="cd-cfg-anon-lock-btn"
-                class="cd-config-btn cd-config-btn-lock"
-                aria-pressed="false"
-                aria-label="Khóa chỉnh sửa"
-                title="Khóa chỉnh sửa"
-              >
-                <svg class="cd-lock-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path class="cd-lock-shackle" d="M7 11V7a5 5 0 0 1 10 0v4" />
-                  <rect class="cd-lock-body" x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                </svg>
-              </button>
-              <button type="button" id="cd-cfg-anon-avatar-btn" class="cd-config-btn">
-                Đổi ảnh đại diện
-              </button>
-              <button type="button" id="cd-cfg-anon-reset-btn" class="cd-config-btn cd-config-btn-danger">
-                Khôi phục thông tin gốc
-              </button>
-              <input type="file" id="cd-cfg-anon-avatar-input" accept="image/*" hidden />
-            </div>
-          </div>
-
-          <div class="cd-config-item">
-            <div class="cd-config-item-info">
-              <label class="cd-config-item-label" for="cd-cfg-mask-stats">Làm mờ thông tin cá nhân [Experimental]</label>
-              <p class="cd-config-item-desc">
-                Làm mờ thông tin cá nhân (nếu chưa chỉnh sửa) trên Trang chủ. Di chuột lên thông tin để hiện. Tự động ẩn ứng dụng khi chụp màn hình.
-              </p>
-            </div>
-            <label class="cd-switch">
-              <input type="checkbox" id="cd-cfg-mask-stats" />
-              <span class="cd-switch-slider"></span>
-            </label>
-          </div>
-        </section>
-
-        <!-- Section 2: Appearance -->
-        <section id="cd-cfg-sec-appearance" class="cd-config-section" data-section="cd-cfg-sec-appearance">
-          <h2 class="cd-config-section-title">Giao diện & Hiển thị</h2>
-
-          <div class="cd-config-item">
-            <div class="cd-config-item-info">
-              <label class="cd-config-item-label" for="cd-cfg-color-scheme">Bảng màu</label>
-              <p class="cd-config-item-desc">
-                Chọn bảng màu hiển thị của ứng dụng.
-              </p>
-            </div>
-            <select id="cd-cfg-color-scheme" class="cd-config-select">
-              <option value="system">Theo thiết bị</option>
-              <option value="dark">Tối</option>
-              <option value="light">Sáng</option>
-            </select>
-          </div>
-
-          <div class="cd-config-item">
-            <div class="cd-config-item-info">
-              <label class="cd-config-item-label" for="cd-cfg-hide-sidebar">Thu gọn thanh điều hướng</label>
-              <p class="cd-config-item-desc">
-                Ẩn thanh bên để mở rộng không gian hiển thị nội dung trang.
-              </p>
-            </div>
-            <label class="cd-switch">
-              <input type="checkbox" id="cd-cfg-hide-sidebar" />
-              <span class="cd-switch-slider"></span>
-            </label>
-          </div>
-
-          <div class="cd-config-item cd-config-item-stack">
-            <div class="cd-config-item-info">
-              <div class="cd-config-item-label">Gói giao diện</div>
-              <p class="cd-config-item-desc">
-                Quản lý gói giao diện cá nhân.
-              </p>
-            </div>
-
-            <div id="cd-cfg-theme-card" class="cd-config-theme-card">
-              <div class="cd-config-theme-header">
-                <div id="cd-cfg-theme-icon-wrap" class="cd-config-theme-icon-wrap">
-                  <img id="cd-cfg-theme-icon" class="cd-config-theme-icon" alt="" hidden />
-                  <svg id="cd-cfg-theme-fallback-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
-                    <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/>
-                    <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>
-                    <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>
-                    <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
-                  </svg>
-                </div>
-
-                <div class="cd-config-theme-body">
-                  <div class="cd-config-theme-title-row">
-                    <span id="cd-cfg-theme-name" class="cd-config-theme-name">Mặc định</span>
-                    <span id="cd-cfg-theme-version" class="cd-config-theme-badge" hidden></span>
-                  </div>
-                  <div id="cd-cfg-theme-author" class="cd-config-theme-author" hidden></div>
-                  <p id="cd-cfg-theme-desc" class="cd-config-theme-desc">
-                    Giao diện mặc định của ứng dụng.
-                  </p>
-                  <div id="cd-cfg-theme-path" class="cd-config-theme-path" hidden></div>
-                  <div id="cd-cfg-theme-warn" class="cd-config-theme-warn" hidden></div>
-                </div>
-              </div>
-
-              <div class="cd-config-theme-actions">
-                <button type="button" id="cd-cfg-theme-toggle-btn" class="cd-config-btn" hidden>
-                  Tắt giao diện
-                </button>
-                <button type="button" id="cd-cfg-theme-reload-btn" class="cd-config-btn" hidden>
-                  Tải lại gói
-                </button>
-                <button type="button" id="cd-cfg-theme-select-btn" class="cd-config-btn cd-config-btn-primary">
-                  Đổi thư mục
-                </button>
-                <button type="button" id="cd-cfg-theme-remove-btn" class="cd-config-btn cd-config-btn-danger" hidden>
-                  Gỡ gói
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- Section 3: System, Cache & App Info -->
-        <section id="cd-cfg-sec-system" class="cd-config-section" data-section="cd-cfg-sec-system">
-          <h2 class="cd-config-section-title">Hệ thống & Ứng dụng</h2>
-
-          <div class="cd-config-item">
-            <div class="cd-config-item-info">
-              <label class="cd-config-item-label" for="cd-cfg-open-startup">Mở ứng dụng khi khởi động hệ thống</label>
-              <p class="cd-config-item-desc">
-                Tự động mở ứng dụng khi máy tính của bạn khởi động.
-              </p>
-            </div>
-            <label class="cd-switch">
-              <input type="checkbox" id="cd-cfg-open-startup" />
-              <span class="cd-switch-slider"></span>
-            </label>
-          </div>
-
-          <div class="cd-config-item">
-            <div class="cd-config-item-info">
-              <label class="cd-config-item-label" for="cd-cfg-minimize-tray">Thu nhỏ vào khay hệ thống</label>
-              <p class="cd-config-item-desc">
-                Nhấn vào X sẽ thu nhỏ ứng dụng thay vì đóng hoàn toàn.
-              </p>
-            </div>
-            <label class="cd-switch">
-              <input type="checkbox" id="cd-cfg-minimize-tray" />
-              <span class="cd-switch-slider"></span>
-            </label>
-          </div>
-
-          <div class="cd-config-item">
-            <div class="cd-config-item-info">
-              <label class="cd-config-item-label" for="cd-cfg-hw-accel">Tăng tốc phần cứng (Hardware Acceleration)</label>
-              <p class="cd-config-item-desc">
-                Sử dụng GPU để kết xuất giao diện mượt hơn. Tắt nếu muốn tiết kiệm RAM hoặc gặp lỗi hiển thị.
-              </p>
-            </div>
-            <label class="cd-switch">
-              <input type="checkbox" id="cd-cfg-hw-accel" />
-              <span class="cd-switch-slider"></span>
-            </label>
-          </div>
-
-          <div id="cd-cfg-restart-banner" class="cd-config-banner" hidden>
-            <span>Thay đổi tăng tốc phần cứng cần khởi động lại ứng dụng để có hiệu lực.</span>
-            <button type="button" id="cd-cfg-restart-btn" class="cd-config-btn cd-config-btn-primary">
-              Khởi động lại ứng dụng
-            </button>
-          </div>
-
-          <div class="cd-config-item">
-            <div class="cd-config-item-info">
-              <div class="cd-config-item-label">Xóa bộ nhớ đệm (Cache)</div>
-              <p id="cd-cfg-cache-desc" class="cd-config-item-desc">
-                Xóa tệp tạm của trình duyệt và dữ liệu tải trước trang (không làm đăng xuất tài khoản).
-              </p>
-            </div>
-            <button type="button" id="cd-cfg-clear-cache-btn" class="cd-config-btn">
-              Xóa bộ nhớ đệm
-            </button>
-          </div>
-
-          <div class="cd-config-about-card">
-            <div class="cd-config-about-row">
-              <span>Phiên bản Wrapper</span>
-              <strong id="cd-cfg-about-version">-</strong>
-            </div>
-            <div class="cd-config-about-row">
-              <span>Electron / Chromium</span>
-              <strong id="cd-cfg-about-runtime">-</strong>
-            </div>
-          </div>
-        </section>
-        <!-- Section 4: fun -->
-        <section id="cd-cfg-sec-fun" class="cd-config-section" data-section="cd-cfg-sec-fun">
-          <h2 class="cd-config-section-title">Giải trí</h2>
-
-          <div class="cd-config-item">
-            <div class="cd-config-item-info">
-              <label class="cd-config-item-label" for="cd-cfg-fun-lootbox">Nút mở hộp điểm trên Trang chủ</label>
-              <p class="cd-config-item-desc">
-                Hiển thị nút ở góc trên bên phải thẻ thông tin sinh viên để mở điểm số theo hiệu ứng quay hộp.
-              </p>
-            </div>
-            <label class="cd-switch">
-              <input type="checkbox" id="cd-cfg-fun-lootbox" />
-              <span class="cd-switch-slider"></span>
-            </label>
-          </div>
-        </section>
-      </div>
-
-      <div class="cd-config-close-col">
-        <button type="button" id="cd-config-close-btn" class="cd-config-close-btn" title="Đóng cài đặt (ESC)" aria-label="Đóng cài đặt">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="18" y1="6" x2="6" y2="18"/>
-            <line x1="6" y1="6" x2="18" y2="18"/>
+      <div class="cd-config-header-actions">
+        <button
+          type="button"
+          id="cd-config-close-btn"
+          class="cd-config-header-btn"
+          title="Đóng cài đặt (ESC)"
+          aria-label="Đóng cài đặt"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
-        <span class="cd-config-esc-hint">ESC</span>
+      </div>
+    </div>
+
+    <div class="cd-config-workspace">
+      <aside id="cd-config-sidebar" class="cd-config-sidebar" aria-label="Danh mục cài đặt">
+        <div class="cd-config-sidebar-header">
+          <span class="cd-config-sidebar-title">Danh mục</span>
+        </div>
+        <nav id="cd-config-nav" class="cd-config-nav">
+          <button type="button" class="cd-config-tab is-active" data-target="cd-cfg-sec-privacy">
+            Quyền riêng tư
+          </button>
+          <button type="button" class="cd-config-tab" data-target="cd-cfg-sec-appearance">
+            Giao diện & Hiển thị
+          </button>
+          <button type="button" class="cd-config-tab" data-target="cd-cfg-sec-system">
+            Hệ thống & Ứng dụng
+          </button>
+          <button type="button" class="cd-config-tab" data-target="cd-cfg-sec-fun">
+            Giải trí
+          </button>
+        </nav>
+      </aside>
+
+      <div id="cd-config-main" class="cd-config-main">
+        <div id="cd-config-content" class="cd-config-content">
+          <!-- Section 1: Privacy -->
+          <section id="cd-cfg-sec-privacy" class="cd-config-section" data-section="cd-cfg-sec-privacy">
+            <h2 class="cd-config-section-title">Quyền riêng tư</h2>
+
+            <div class="cd-config-item">
+              <div class="cd-config-item-info">
+                <label class="cd-config-item-label" for="cd-cfg-semi-anon">Chế độ bán ẩn danh</label>
+                <p class="cd-config-item-desc">
+                  Cho phép chỉnh sửa trực tiếp một số thông tin trên Trang chủ (Client-side).
+                </p>
+              </div>
+              <label class="cd-switch">
+                <input type="checkbox" id="cd-cfg-semi-anon" />
+                <span class="cd-switch-slider"></span>
+              </label>
+            </div>
+
+            <div id="cd-cfg-anon-editor-box" class="cd-config-subpanel" hidden>
+              <div class="cd-config-subpanel-grid">
+                <div class="cd-config-field">
+                  <label for="cd-cfg-anon-name">Tên hiển thị</label>
+                  <input type="text" id="cd-cfg-anon-name" maxlength="128" placeholder="Nhập tên thay thế..." />
+                </div>
+                <div class="cd-config-field">
+                  <label for="cd-cfg-anon-meta">Thẻ thông tin (tối đa 5 thẻ)</label>
+                  <input type="text" id="cd-cfg-anon-meta" maxlength="128" placeholder="00000000 | KHMT20xx.y | Chính quy" />
+                </div>
+              </div>
+              <div class="cd-config-subpanel-actions">
+                <button
+                  type="button"
+                  id="cd-cfg-anon-lock-btn"
+                  class="cd-config-btn cd-config-btn-lock"
+                  aria-pressed="false"
+                  aria-label="Khóa chỉnh sửa"
+                  title="Khóa chỉnh sửa"
+                >
+                  <svg class="cd-lock-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path class="cd-lock-shackle" d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    <rect class="cd-lock-body" x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  </svg>
+                </button>
+                <button type="button" id="cd-cfg-anon-avatar-btn" class="cd-config-btn">
+                  Đổi ảnh đại diện
+                </button>
+                <button type="button" id="cd-cfg-anon-reset-btn" class="cd-config-btn cd-config-btn-danger">
+                  Khôi phục thông tin gốc
+                </button>
+                <input type="file" id="cd-cfg-anon-avatar-input" accept="image/*" hidden />
+              </div>
+            </div>
+
+            <div class="cd-config-item">
+              <div class="cd-config-item-info">
+                <label class="cd-config-item-label" for="cd-cfg-mask-stats">Làm mờ thông tin cá nhân [Experimental]</label>
+                <p class="cd-config-item-desc">
+                  Làm mờ thông tin cá nhân (nếu chưa chỉnh sửa) trên Trang chủ. Di chuột lên thông tin để hiện. Tự động ẩn ứng dụng khi chụp màn hình.
+                </p>
+              </div>
+              <label class="cd-switch">
+                <input type="checkbox" id="cd-cfg-mask-stats" />
+                <span class="cd-switch-slider"></span>
+              </label>
+            </div>
+          </section>
+
+          <!-- Section 2: Appearance -->
+          <section id="cd-cfg-sec-appearance" class="cd-config-section" data-section="cd-cfg-sec-appearance">
+            <h2 class="cd-config-section-title">Giao diện & Hiển thị</h2>
+
+            <div class="cd-config-item">
+              <div class="cd-config-item-info">
+                <label class="cd-config-item-label" for="cd-cfg-color-scheme">Bảng màu</label>
+                <p class="cd-config-item-desc">
+                  Chọn bảng màu hiển thị của ứng dụng.
+                </p>
+              </div>
+              <select id="cd-cfg-color-scheme" class="cd-config-select">
+                <option value="system">Theo thiết bị</option>
+                <option value="dark">Tối</option>
+                <option value="light">Sáng</option>
+              </select>
+            </div>
+
+            <div class="cd-config-item">
+              <div class="cd-config-item-info">
+                <label class="cd-config-item-label" for="cd-cfg-hide-sidebar">Thu gọn thanh điều hướng</label>
+                <p class="cd-config-item-desc">
+                  Ẩn thanh bên để mở rộng không gian hiển thị nội dung trang.
+                </p>
+              </div>
+              <label class="cd-switch">
+                <input type="checkbox" id="cd-cfg-hide-sidebar" />
+                <span class="cd-switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="cd-config-item cd-config-item-stack">
+              <div class="cd-config-item-info">
+                <div class="cd-config-item-label">Gói giao diện</div>
+                <p class="cd-config-item-desc">
+                  Quản lý gói giao diện cá nhân.
+                </p>
+              </div>
+
+              <div id="cd-cfg-theme-card" class="cd-config-theme-card">
+                <div class="cd-config-theme-header">
+                  <div id="cd-cfg-theme-icon-wrap" class="cd-config-theme-icon-wrap">
+                    <img id="cd-cfg-theme-icon" class="cd-config-theme-icon" alt="" hidden />
+                    <svg id="cd-cfg-theme-fallback-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+                      <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+                      <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+                      <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+                      <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" />
+                    </svg>
+                  </div>
+
+                  <div class="cd-config-theme-body">
+                    <div class="cd-config-theme-title-row">
+                      <span id="cd-cfg-theme-name" class="cd-config-theme-name">Mặc định</span>
+                      <span id="cd-cfg-theme-version" class="cd-config-theme-badge" hidden></span>
+                    </div>
+                    <div id="cd-cfg-theme-author" class="cd-config-theme-author" hidden></div>
+                    <p id="cd-cfg-theme-desc" class="cd-config-theme-desc">
+                      Giao diện mặc định của ứng dụng.
+                    </p>
+                    <div id="cd-cfg-theme-path" class="cd-config-theme-path" hidden></div>
+                    <div id="cd-cfg-theme-warn" class="cd-config-theme-warn" hidden></div>
+                  </div>
+                </div>
+
+                <div class="cd-config-theme-actions">
+                  <button type="button" id="cd-cfg-theme-toggle-btn" class="cd-config-btn" hidden>
+                    Tắt giao diện
+                  </button>
+                  <button type="button" id="cd-cfg-theme-reload-btn" class="cd-config-btn" hidden>
+                    Tải lại gói
+                  </button>
+                  <button type="button" id="cd-cfg-theme-select-btn" class="cd-config-btn cd-config-btn-primary">
+                    Đổi thư mục
+                  </button>
+                  <button type="button" id="cd-cfg-theme-remove-btn" class="cd-config-btn cd-config-btn-danger" hidden>
+                    Gỡ gói
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section 3: System, Cache & App Info -->
+          <section id="cd-cfg-sec-system" class="cd-config-section" data-section="cd-cfg-sec-system">
+            <h2 class="cd-config-section-title">Hệ thống & Ứng dụng</h2>
+
+            <div class="cd-config-item">
+              <div class="cd-config-item-info">
+                <label class="cd-config-item-label" for="cd-cfg-open-startup">Mở ứng dụng khi khởi động hệ thống</label>
+                <p class="cd-config-item-desc">
+                  Tự động mở ứng dụng khi máy tính của bạn khởi động.
+                </p>
+              </div>
+              <label class="cd-switch">
+                <input type="checkbox" id="cd-cfg-open-startup" />
+                <span class="cd-switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="cd-config-item">
+              <div class="cd-config-item-info">
+                <label class="cd-config-item-label" for="cd-cfg-minimize-tray">Thu nhỏ vào khay hệ thống</label>
+                <p class="cd-config-item-desc">
+                  Nhấn vào X sẽ thu nhỏ ứng dụng thay vì đóng hoàn toàn.
+                </p>
+              </div>
+              <label class="cd-switch">
+                <input type="checkbox" id="cd-cfg-minimize-tray" />
+                <span class="cd-switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="cd-config-item">
+              <div class="cd-config-item-info">
+                <label class="cd-config-item-label" for="cd-cfg-hw-accel">Tăng tốc phần cứng (Hardware Acceleration)</label>
+                <p class="cd-config-item-desc">
+                  Sử dụng GPU để kết xuất giao diện mượt hơn. Tắt nếu muốn tiết kiệm RAM hoặc gặp lỗi hiển thị.
+                </p>
+              </div>
+              <label class="cd-switch">
+                <input type="checkbox" id="cd-cfg-hw-accel" />
+                <span class="cd-switch-slider"></span>
+              </label>
+            </div>
+
+            <div id="cd-cfg-restart-banner" class="cd-config-banner" hidden>
+              <span>Thay đổi tăng tốc phần cứng cần khởi động lại ứng dụng để có hiệu lực.</span>
+              <button type="button" id="cd-cfg-restart-btn" class="cd-config-btn cd-config-btn-primary">
+                Khởi động lại ứng dụng
+              </button>
+            </div>
+
+            <div class="cd-config-item">
+              <div class="cd-config-item-info">
+                <div class="cd-config-item-label">Xóa bộ nhớ đệm (Cache)</div>
+                <p id="cd-cfg-cache-desc" class="cd-config-item-desc">
+                  Xóa tệp tạm của trình duyệt và dữ liệu tải trước trang (không làm đăng xuất tài khoản).
+                </p>
+              </div>
+              <button type="button" id="cd-cfg-clear-cache-btn" class="cd-config-btn">
+                Xóa bộ nhớ đệm
+              </button>
+            </div>
+
+            <div class="cd-config-about-card">
+              <div class="cd-config-about-row">
+                <span>Phiên bản Wrapper</span>
+                <strong id="cd-cfg-about-version">-</strong>
+              </div>
+              <div class="cd-config-about-row">
+                <span>Electron / Chromium</span>
+                <strong id="cd-cfg-about-runtime">-</strong>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section 4: Fun -->
+          <section id="cd-cfg-sec-fun" class="cd-config-section" data-section="cd-cfg-sec-fun">
+            <h2 class="cd-config-section-title">Giải trí</h2>
+
+            <div class="cd-config-item">
+              <div class="cd-config-item-info">
+                <label class="cd-config-item-label" for="cd-cfg-fun-lootbox">Gacha điểm</label>
+                <p class="cd-config-item-desc">
+                  Hiện một nút mới ở Trang chủ, cho phép "gacha" điểm môn học theo một cách nhìn giống loot box trong CS:GO
+                </p>
+              </div>
+              <label class="cd-switch">
+                <input type="checkbox" id="cd-cfg-fun-lootbox" />
+                <span class="cd-switch-slider"></span>
+              </label>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   </div>
