@@ -230,7 +230,7 @@
   const parseTimeRangeSeconds = (text) => {
     if (!text) return null;
     const match = String(text).match(
-      /(\d{1,2})\s*[:hH]\s*(\d{2})\s*(?:-|–|—|to|đến)\s*(\d{1,2})\s*[:hH]\s*(\d{2})/i
+      /(\d{1,2})\s*[:hH]\s*(\d{2})\s*(?:-|–|\u2014|to|đến)\s*(\d{1,2})\s*[:hH]\s*(\d{2})/i
     );
     if (!match) return null;
 
@@ -347,6 +347,38 @@
     }, 15000);
   };
 
+  const ensureMakeupBadgeStyles = () => {
+    if (document.getElementById('cd-tkb-makeup-style')) return;
+    const style = document.createElement('style');
+    style.id = 'cd-tkb-makeup-style';
+    style.textContent = `
+      .cd-tkb-makeup-badge {
+        background: rgba(245, 158, 11, 0.14);
+        color: #b45309;
+        border-color: rgba(245, 158, 11, 0.34);
+      }
+      html.dark .cd-tkb-makeup-badge,
+      [data-theme="dark"] .cd-tkb-makeup-badge {
+        background: rgba(251, 191, 36, 0.16);
+        color: #fbbf24;
+        border-color: rgba(251, 191, 36, 0.36);
+      }
+    `;
+    (document.head || document.documentElement).appendChild(style);
+  };
+
+  const isMakeupTiet = (tiet) => {
+    if (!tiet || typeof tiet !== 'object') return false;
+    if (tiet.hocBu === true || tiet.isHocBu === true || tiet.hocBu === 1 || tiet.isHocBu === 1) {
+      return true;
+    }
+    const candidates = [tiet.loai, tiet.loaiLich, tiet.trangThai, tiet.ghiChu];
+    return candidates.some((val) => {
+      const norm = normalizeText(val);
+      return norm === 'hoc_bu' || norm === 'hoc bu' || norm.includes('hoc bu') || norm.includes('hoc_bu');
+    });
+  };
+
   const TKB_PERIOD_TIMES = {
     1: { start: '07:30', end: '08:15' },
     2: { start: '08:15', end: '09:00' },
@@ -374,6 +406,14 @@
     KLTN: 'KHÓA LUẬN TỐT NGHIỆP',
     TTTN: 'THỰC TẬP TỐT NGHIỆP'
   };
+
+  const CANCELLED_TKB_STATUSES = new Set([
+    'nghi',
+    'cancelled',
+    'canceled',
+    'off',
+    'holiday'
+  ]);
 
   const formatMethodCodeLabel = (methodCode) => {
     const code = String(methodCode || '').replace(/[\s\u00A0]+/g, '').toUpperCase();
@@ -404,87 +444,102 @@
     return `${yyyy}-${mm}-${dd}`;
   };
 
-  const getMondayOfWeek = (date) => {
-    const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-    const dayOffset = (d.getDay() + 6) % 7;
-    d.setDate(d.getDate() - dayOffset);
-    return d;
+  const getWeekStartYmd = (date = new Date()) => {
+    const local = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const day = local.getDay();
+    const diffToMonday = day === 0 ? -6 : 1 - day;
+    local.setDate(local.getDate() + diffToMonday);
+    return toLocalYmdString(local);
   };
 
-  const isRowActiveOnDate = (row, now) => {
-    if (!row || typeof row !== 'object') return false;
-    const status = String(row.status || '').trim().toLowerCase();
-    if (status && status !== 'active') return false;
-
-    const todayStr = toLocalYmdString(now);
-    const startStr = String(row.startDate || '').trim();
-    const endStr = String(row.endDate || '').trim();
-
-    if (startStr && todayStr < startStr) return false;
-    if (endStr && todayStr > endStr) return false;
-
-    const weekly2 = Number(row.weekly2 || 1);
-    if (weekly2 === 2 && startStr) {
-      const startDateObj = parseLocalYmd(startStr);
-      if (startDateObj) {
-        const startMonday = getMondayOfWeek(startDateObj);
-        const todayMonday = getMondayOfWeek(now);
-        const diffDays = Math.round((todayMonday.getTime() - startMonday.getTime()) / 86400000);
-        const diffWeeks = Math.floor(diffDays / 7);
-        if (diffWeeks < 0 || diffWeeks % 2 !== 0) return false;
+  const isHolidayDate = (payload, todayStr) => {
+    const holidays = Array.isArray(payload?.ngayLe) ? payload.ngayLe : [];
+    return holidays.some((entry) => {
+      if (typeof entry === 'string') return entry.slice(0, 10) === todayStr;
+      if (entry && typeof entry === 'object') {
+        const rawDate = entry.ngay || entry.date || entry.ngayLe || '';
+        return String(rawDate).slice(0, 10) === todayStr;
       }
-    }
+      return false;
+    });
+  };
 
-    return true;
+  const isCachedTkbFreshForDate = (payload, now = new Date()) => {
+    if (!payload || !Array.isArray(payload.tiets)) return false;
+    const startOfWeekStr = String(payload.startOfWeek || payload._requestedStartDate || '').trim();
+    if (!startOfWeekStr) return true;
+    const weekStart = parseLocalYmd(startOfWeekStr);
+    if (!weekStart) return true;
+    const todayLocal = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.floor((todayLocal.getTime() - weekStart.getTime()) / 86400000);
+    return diffDays >= 0 && diffDays < 7;
   };
 
   const buildTodayScheduleItems = (payload, now = new Date()) => {
-    const rows = Array.isArray(payload?.rows) ? payload.rows : [];
+    const tiets = Array.isArray(payload?.tiets) ? payload.tiets : [];
+    if (tiets.length === 0) return [];
+
+    const todayStr = toLocalYmdString(now);
+    if (isHolidayDate(payload, todayStr)) return [];
+
     const jsDay = now.getDay();
     const todayThuList = jsDay === 0 ? [8, 1] : [jsDay + 1];
+    const seenIds = new Set();
     const items = [];
 
-    rows.forEach((row) => {
-      if (!isRowActiveOnDate(row, now)) return;
-      const slots = Array.isArray(row.slots) ? row.slots : [];
-      if (slots.length === 0) return;
+    tiets.forEach((tiet) => {
+      if (!tiet || typeof tiet !== 'object') return;
 
-      const subjectName = String(row.subjectName || row.subjectCode || 'Môn học')
+      const status = String(tiet.trangThai || '').trim().toLowerCase();
+      if (status && CANCELLED_TKB_STATUSES.has(status)) return;
+
+      const rawNgay = String(tiet.ngay || '').trim();
+      if (rawNgay) {
+        if (rawNgay.slice(0, 10) !== todayStr) return;
+      } else {
+        const thu = Number(tiet.thu);
+        if (!todayThuList.includes(thu)) return;
+      }
+
+      const id = String(tiet.id || '').trim();
+      if (id) {
+        if (seenIds.has(id)) return;
+        seenIds.add(id);
+      }
+
+      const startPeriod = Number(tiet.tietBatDau);
+      const endPeriod = Number(tiet.tietKetThuc || startPeriod);
+      if (!Number.isFinite(startPeriod) || startPeriod <= 0) return;
+
+      const startInfo = TKB_PERIOD_TIMES[startPeriod];
+      const endInfo = TKB_PERIOD_TIMES[endPeriod] || startInfo;
+      const timeRange = startInfo && endInfo ? `${startInfo.start} – ${endInfo.end}` : '';
+      const periodLabel = endPeriod > startPeriod
+        ? `Tiết ${startPeriod}–${endPeriod}`
+        : `Tiết ${startPeriod}`;
+
+      const subjectName = String(tiet.tenMonHoc || tiet.maLop || tiet.maMonHoc || 'Môn học')
         .replace(/[\s\u00A0]+/g, ' ')
         .trim();
-      const classCode = String(row.code || row.subjectCode || '')
+      const classCode = String(tiet.maLop || '')
         .replace(/[\s\u00A0]+/g, '')
         .trim();
-      const methodLabel = formatMethodCodeLabel(row.methodCode);
-      const lecturer = formatLecturerName(row.lecturer);
+      const methodLabel = formatMethodCodeLabel(tiet.hinhThuc);
+      const room = String(tiet.phong || '').replace(/[\s\u00A0]+/g, ' ').trim();
+      const lecturer = formatLecturerName(tiet.tenGiangVien);
+      const isMakeup = isMakeupTiet(tiet);
 
-      slots.forEach((slot) => {
-        const thu = Number(slot?.thu);
-        if (!todayThuList.includes(thu)) return;
-
-        const startPeriod = Number(slot?.tietBatDau);
-        const endPeriod = Number(slot?.tietKetThuc || startPeriod);
-        if (!Number.isFinite(startPeriod) || startPeriod <= 0) return;
-
-        const startInfo = TKB_PERIOD_TIMES[startPeriod];
-        const endInfo = TKB_PERIOD_TIMES[endPeriod] || startInfo;
-        const timeRange = startInfo && endInfo ? `${startInfo.start} – ${endInfo.end}` : '';
-        const periodLabel = endPeriod > startPeriod
-          ? `Tiết ${startPeriod}–${endPeriod}`
-          : `Tiết ${startPeriod}`;
-        const room = String(slot?.room || '').replace(/[\s\u00A0]+/g, ' ').trim();
-
-        items.push({
-          startPeriod,
-          endPeriod,
-          timeRange,
-          periodLabel,
-          subjectName,
-          classCode,
-          methodLabel,
-          room,
-          lecturer
-        });
+      items.push({
+        startPeriod,
+        endPeriod,
+        timeRange,
+        periodLabel,
+        subjectName,
+        classCode,
+        methodLabel,
+        isMakeup,
+        room,
+        lecturer
       });
     });
 
@@ -533,6 +588,7 @@
 
     items.forEach((item) => {
       const fragment = itemTemplate.content.cloneNode(true);
+      const liEl = fragment.querySelector('.cd-tkb-item');
       const timeRangeEl = fragment.querySelector('.cd-tkb-time-range');
       const timeTextEl = fragment.querySelector('.cd-tkb-time-text');
       const periodEl = fragment.querySelector('.cd-tkb-period-text');
@@ -564,6 +620,20 @@
         badgeEl?.remove();
       }
 
+      if (item.isMakeup && metaRow) {
+        ensureMakeupBadgeStyles();
+        if (liEl) liEl.dataset.tkbMakeup = '1';
+        const makeupBadge = document.createElement('span');
+        makeupBadge.className = 'cd-tkb-method-badge cd-tkb-makeup-badge';
+        makeupBadge.textContent = 'HỌC BÙ';
+        const activeMethodBadge = metaRow.querySelector('.cd-tkb-method-badge');
+        if (activeMethodBadge) {
+          activeMethodBadge.insertAdjacentElement('afterend', makeupBadge);
+        } else {
+          metaRow.prepend(makeupBadge);
+        }
+      }
+
       if (item.room && roomEl) {
         const roomText = roomEl.querySelector('.cd-tkb-meta-text');
         if (roomText) roomText.textContent = item.room;
@@ -578,8 +648,8 @@
         lecturerEl?.remove();
       }
 
-      if (!item.methodLabel && !item.room && !item.lecturer) {
-        metaRow?.remove();
+      if (metaRow && !item.methodLabel && !item.isMakeup && !item.room && !item.lecturer) {
+        metaRow.hidden = true;
       }
 
       listEl.appendChild(fragment);
@@ -589,43 +659,181 @@
     startScheduleStatusTicker();
   };
 
-  window.__clearTkbDangKyCache = () => {
-    window.__uitTkbDangKyCache = null;
-    window.__uitTkbDangKyInFlight = null;
+  window.__clearTkbCache = () => {
+    window.__uitTkbCache = null;
+    window.__uitTkbInFlight = null;
     try {
+      sessionStorage.removeItem('uit_tkb_cache');
       sessionStorage.removeItem('uit_tkb_dang_ky_cache');
     } catch {}
   };
 
-  const fetchTkbDangKy = (forceRefresh = false) => {
-    if (window.__uitTkbDangKyInFlight) return window.__uitTkbDangKyInFlight;
-    if (!forceRefresh && window.__uitTkbDangKyCache) return Promise.resolve(window.__uitTkbDangKyCache);
+  window.__clearTkbDangKyCache = window.__clearTkbCache;
 
-    const task = fetch('https://portal.uit.edu.vn/api/sinh-vien/tkb/dang-ky', {
+  const extractSemesterParamsFromNextFlight = () => {
+    if (!Array.isArray(window.__next_f)) return null;
+    const flightText = window.__next_f
+      .map((entry) => (Array.isArray(entry) && typeof entry[1] === 'string' ? entry[1] : ''))
+      .join('\n');
+    if (!flightText) return null;
+
+    const yearIdMatch = flightText.match(/"yearId"\s*:\s*(\d+)/);
+    const namHocMatch = flightText.match(/"namHoc"\s*:\s*(\d{4})/);
+    const hocKyMatch = flightText.match(/"hocKy"\s*:\s*([123])/);
+    if (!yearIdMatch || !namHocMatch || !hocKyMatch) return null;
+
+    return {
+      hocKy: hocKyMatch[1],
+      namHoc: namHocMatch[1],
+      yearId: yearIdMatch[1]
+    };
+  };
+
+  const deriveDefaultSemesterParams = (now = new Date()) => {
+    const year = now.getFullYear();
+    const month = now.getMonth() + 1;
+    const namHoc = month === 1 ? year - 1 : year;
+    const hocKy = (month >= 9 || month === 1) ? 1 : (month <= 6 ? 2 : 3);
+    const yearId = namHoc - 1979;
+    return {
+      hocKy: String(hocKy),
+      namHoc: String(namHoc),
+      yearId: String(yearId)
+    };
+  };
+
+  const resolveTkbSemesterParams = (now = new Date()) => {
+    const maxAgeMs = 21 * 86400000;
+    const candidates = [window.__uitTkbSemesterParams];
+    try {
+      const raw = localStorage.getItem('uit_tkb_semester_params');
+      if (raw) candidates.push(JSON.parse(raw));
+    } catch {}
+
+    for (const item of candidates) {
+      if (
+        item &&
+        item.hocKy &&
+        item.namHoc &&
+        item.yearId &&
+        (!item.savedAt || Date.now() - item.savedAt < maxAgeMs)
+      ) {
+        return {
+          hocKy: String(item.hocKy),
+          namHoc: String(item.namHoc),
+          yearId: String(item.yearId)
+        };
+      }
+    }
+
+    const fromFlight = extractSemesterParamsFromNextFlight();
+    if (fromFlight) return fromFlight;
+
+    return deriveDefaultSemesterParams(now);
+  };
+
+  const requestTkbPayload = async ({ hocKy, namHoc, yearId, startDate }) => {
+    const url = new URL('https://portal.uit.edu.vn/api/sinh-vien/tkb');
+    url.searchParams.set('hocKy', String(hocKy));
+    url.searchParams.set('namHoc', String(namHoc));
+    url.searchParams.set('yearId', String(yearId));
+    url.searchParams.set('startDate', String(startDate));
+
+    const res = await fetch(url.toString(), {
       method: 'GET',
       credentials: 'include',
       headers: {
         'Accept': 'application/json'
       }
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (!data || !Array.isArray(data.rows)) {
-          throw new Error('Invalid TKB dang-ky payload');
-        }
-        window.__uitTkbDangKyCache = data;
-        try {
-          sessionStorage.setItem('uit_tkb_dang_ky_cache', JSON.stringify(data));
-        } catch {}
-        return data;
-      })
-      .finally(() => {
-        window.__uitTkbDangKyInFlight = null;
-      });
+    });
 
-    window.__uitTkbDangKyInFlight = task;
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {}
+
+    if (!res.ok) {
+      const err = new Error(data?.error || `HTTP ${res.status}`);
+      err.code = data?.error || '';
+      throw err;
+    }
+
+    if (!data || !Array.isArray(data.tiets)) {
+      throw new Error('Invalid TKB payload');
+    }
+
+    if (!data._requestedStartDate) {
+      data._requestedStartDate = startDate;
+    }
+
+    const semParams = {
+      hocKy: String(hocKy),
+      namHoc: String(namHoc),
+      yearId: String(yearId),
+      savedAt: Date.now()
+    };
+    window.__uitTkbSemesterParams = semParams;
+    window.__uitTkbCache = data;
+    try {
+      localStorage.setItem('uit_tkb_semester_params', JSON.stringify(semParams));
+      sessionStorage.setItem('uit_tkb_cache', JSON.stringify(data));
+    } catch {}
+
+    return data;
+  };
+
+  const fetchTkb = (forceRefresh = false) => {
+    if (window.__uitTkbInFlight) return window.__uitTkbInFlight;
+    const now = new Date();
+    if (!forceRefresh && isCachedTkbFreshForDate(window.__uitTkbCache, now)) {
+      return Promise.resolve(window.__uitTkbCache);
+    }
+
+    const startDate = getWeekStartYmd(now);
+    const primary = resolveTkbSemesterParams(now);
+
+    const task = (async () => {
+      try {
+        return await requestTkbPayload({ ...primary, startDate });
+      } catch (err) {
+        if (err?.code === 'invalid_hocKy') {
+          window.__uitTkbSemesterParams = null;
+          try { localStorage.removeItem('uit_tkb_semester_params'); } catch {}
+
+          const fallback = deriveDefaultSemesterParams(now);
+          const candidateHocKys = [fallback.hocKy, '1', '2', '3'].filter(
+            (hk, idx, arr) => hk !== primary.hocKy && arr.indexOf(hk) === idx
+          );
+
+          for (const altHocKy of candidateHocKys) {
+            try {
+              return await requestTkbPayload({
+                hocKy: altHocKy,
+                namHoc: fallback.namHoc,
+                yearId: fallback.yearId,
+                startDate
+              });
+            } catch {}
+          }
+        }
+        throw err;
+      }
+    })().finally(() => {
+      window.__uitTkbInFlight = null;
+    });
+
+    window.__uitTkbInFlight = task;
     return task;
+  };
+
+  window.__onNativeTkbFetched = (data) => {
+    if (window.__uitTkbInFlight) return;
+    if (!data || !Array.isArray(data.tiets)) return;
+    if (!isCachedTkbFreshForDate(data, new Date())) return;
+    if (!document.getElementById('cd-schedule-content')) return;
+    renderTodayScheduleFromApi(data);
+    window.__trangChuPopulated = true;
+    window.__scheduleBootCurtainCheck?.();
   };
 
   const FALLBACK_SHORTCUTS = [
@@ -842,15 +1050,18 @@
       const renderToken = (window.__uitTrangChuRenderToken || 0) + 1;
       window.__uitTrangChuRenderToken = renderToken;
 
-      let cachedTkb = window.__uitTkbDangKyCache || null;
+      const now = new Date();
+      let cachedTkb = isCachedTkbFreshForDate(window.__uitTkbCache, now)
+        ? window.__uitTkbCache
+        : null;
       if (!cachedTkb) {
         try {
-          const rawCachedTkb = sessionStorage.getItem('uit_tkb_dang_ky_cache');
+          const rawCachedTkb = sessionStorage.getItem('uit_tkb_cache');
           if (rawCachedTkb) {
             const parsedCachedTkb = JSON.parse(rawCachedTkb);
-            if (parsedCachedTkb && Array.isArray(parsedCachedTkb.rows)) {
+            if (isCachedTkbFreshForDate(parsedCachedTkb, now)) {
               cachedTkb = parsedCachedTkb;
-              window.__uitTkbDangKyCache = parsedCachedTkb;
+              window.__uitTkbCache = parsedCachedTkb;
             }
           }
         } catch {}
@@ -875,7 +1086,7 @@
         startScheduleStatusTicker();
       }
 
-      fetchTkbDangKy()
+      fetchTkb()
         .then((freshTkb) => {
           if (window.__uitTrangChuRenderToken !== renderToken) return;
           renderTodayScheduleFromApi(freshTkb);

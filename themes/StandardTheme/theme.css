@@ -104,7 +104,7 @@
   --banner-pill-bg: rgba(10, 14, 23, 0.55);
   --banner-pill-border: rgba(123, 137, 160, 0.35);
   --banner-watermark: url("./assets/overlay.png");
-  --banner-watermark-opacity: 0.065;
+  --banner-watermark-opacity: 1;
   --banner-watermark-filter: none;
 
   /* Schedule Status Dots */
@@ -211,7 +211,7 @@
   --banner-pill-bg: rgba(255, 255, 255, 0.78);
   --banner-pill-border: rgba(100, 116, 139, 0.32);
   --banner-watermark-opacity: 1;
-  --banner-watermark-filter: none;
+  --banner-watermark-filter: invert(100%);
 
   /* Schedule Status Dots */
   --dot-ongoing: #059669;
