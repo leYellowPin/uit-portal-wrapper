@@ -961,6 +961,7 @@
       if (window.__bindTrangChuControls) {
         window.__bindTrangChuControls();
       }
+      window.__syncGradeLootboxButton?.();
       bindScheduleWidgetLink();
 
       let gpaTichLuy = null;

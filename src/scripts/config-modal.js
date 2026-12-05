@@ -6,7 +6,8 @@
     semiAnon: 'uit_cfg_semi_anon',
     anonLocked: 'uit_cfg_anon_locked',
     anonOverrides: 'uit_cfg_anon_overrides',
-    maskStats: 'uit_cfg_mask_stats'
+    maskStats: 'uit_cfg_mask_stats',
+    funLootbox: 'uit_cfg_fun_lootbox'
   };
 
   const ANON_MAX_LEN = 128;
@@ -156,6 +157,7 @@
     document.body.classList.toggle('cd-mask-unmodified-name', maskEnabled && !nameModified);
     document.body.classList.toggle('cd-mask-unmodified-avatar', maskEnabled && !avatarModified);
     document.body.classList.toggle('cd-mask-unmodified-meta', maskEnabled && !metaModified);
+    document.body.classList.toggle('cd-fun-lootbox-enabled', localStorage.getItem(STORAGE_KEYS.funLootbox) === '1');
   };
 
   // Hook navigator.mediaDevices.getDisplayMedia in renderer
@@ -523,6 +525,13 @@
     const tabs = Array.from(overlay.querySelectorAll('.cd-config-tab'));
     const sections = Array.from(overlay.querySelectorAll('.cd-config-section'));
 
+    const funLootboxInput = document.getElementById('cd-cfg-fun-lootbox');
+    funLootboxInput?.addEventListener('change', () => {
+      localStorage.setItem(STORAGE_KEYS.funLootbox, funLootboxInput.checked ? '1' : '0');
+      syncBodyPrivacyClasses();
+      window.__syncGradeLootboxButton?.();
+    });
+
     const setActiveTab = (targetId) => {
       tabs.forEach((tab) => {
         const isActive = tab.dataset.target === targetId;
@@ -861,12 +870,14 @@
     const anonNameInput = document.getElementById('cd-cfg-anon-name');
     const anonMetaInput = document.getElementById('cd-cfg-anon-meta');
     const maskStatsInput = document.getElementById('cd-cfg-mask-stats');
+    const funLootboxInput = document.getElementById('cd-cfg-fun-lootbox');
 
     if (semiAnonInput) semiAnonInput.checked = semiEnabled;
     if (anonEditorBox) anonEditorBox.hidden = !semiEnabled;
     if (anonNameInput) anonNameInput.value = sanitizeAnonText(overrides.name || '');
     if (anonMetaInput) anonMetaInput.value = sanitizeAnonMeta(overrides.meta || '');
     if (maskStatsInput) maskStatsInput.checked = isMaskStatsEnabled();
+    if (funLootboxInput) funLootboxInput.checked = localStorage.getItem(STORAGE_KEYS.funLootbox) === '1';
     syncAnonLockState();
 
     const hideSidebarInput = document.getElementById('cd-cfg-hide-sidebar');

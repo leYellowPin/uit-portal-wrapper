@@ -612,6 +612,9 @@ const ASSETS = {
   configModalHtml: readAsset('layouts/config-modal.html'),
   configModalCss: readAsset('styles/config-modal.css'),
   configModalJs: readAsset('scripts/config-modal.js'),
+  gradeLootboxHtml: readAsset('layouts/grade-lootbox.html'),
+  gradeLootboxCss: readAsset('styles/grade-lootbox.css'),
+  gradeLootboxJs: readAsset('scripts/grade-lootbox.js'),
 };
 
 function getGlobalTitlebarCss() {
@@ -865,7 +868,8 @@ const PORTAL_COMBINED_CSS = [
   ASSETS.trangChuCss,
   ASSETS.hoSoCss,
   ASSETS.tkbCss,
-  ASSETS.configModalCss
+  ASSETS.configModalCss,
+  ASSETS.gradeLootboxCss
 ].join('\n');
 
 const EXTERNAL_COMBINED_CSS = [
@@ -1493,6 +1497,7 @@ function injectCustomUI(webContents) {
       if (!window.__UIT_BRAND__)             { window.__UIT_BRAND__ = ${JSON.stringify(BRAND_WHITE_BASE64)}; }
       if (!window.__UIT_APP_VERSION__)       { window.__UIT_APP_VERSION__ = ${JSON.stringify(appVersion)}; }
       if (!window.__UIT_SEARCH_ITEMS__)      { window.__UIT_SEARCH_ITEMS__ = ${JSON.stringify(ASSETS.searchItems)}; }
+      if (!window.__UIT_GRADE_LOOTBOX_HTML__) { window.__UIT_GRADE_LOOTBOX_HTML__ = ${JSON.stringify(ASSETS.gradeLootboxHtml)}; }
       window.__UIT_WEB_SHORTCUTS__ = ${JSON.stringify(webShortcuts)};
       window.__UIT_THEME_STATE__ = ${JSON.stringify(themeState)};
       ${getEarlyBootstrapScript(true, themeState)}
@@ -1506,6 +1511,10 @@ function injectCustomUI(webContents) {
       if (!window.__uitConfigModalInitialized) {
         window.__uitConfigModalInitialized = true;
         ${ASSETS.configModalJs}
+      }
+      if (!window.__uitGradeLootboxInjected) {
+        window.__uitGradeLootboxInjected = true;
+        ${ASSETS.gradeLootboxJs}
       }
     })();
   `;
