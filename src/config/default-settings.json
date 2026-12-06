@@ -19,6 +19,7 @@
     "contentProtection": false
   },
   "experimental": {
-    "funLootbox": false
+    "funLootbox": false,
+    "funLootboxLens": "shader"
   }
 }

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, session, ipcMain, dialog, protocol, Tray, Menu, Notification } = require('electron');
+const { app, BrowserWindow, session, ipcMain, dialog, protocol, Tray, Menu } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -100,7 +100,8 @@ function readDefaultSettings() {
       contentProtection: false
     },
     experimental: {
-      funLootbox: false
+      funLootbox: false,
+      funLootboxLens: 'shader'
     }
   };
 
@@ -113,6 +114,8 @@ function readDefaultSettings() {
 
     const rawScheme = String(parsed.appearance?.colorScheme || '').trim().toLowerCase();
     const colorScheme = ['light', 'dark', 'system'].includes(rawScheme) ? rawScheme : 'system';
+    const rawLens = String(parsed.experimental?.funLootboxLens || '').trim().toLowerCase();
+    const funLootboxLens = ['shader', 'css'].includes(rawLens) ? rawLens : 'shader';
 
     return {
       system: {
@@ -137,7 +140,8 @@ function readDefaultSettings() {
         contentProtection: Boolean(parsed.privacy?.contentProtection)
       },
       experimental: {
-        funLootbox: Boolean(parsed.experimental?.funLootbox)
+        funLootbox: Boolean(parsed.experimental?.funLootbox),
+        funLootboxLens
       }
     };
   } catch (err) {
@@ -698,7 +702,10 @@ const ASSETS = {
   configModalJs: readAsset('scripts/config-modal.js'),
   gradeLootboxHtml: readAsset('layouts/grade-lootbox.html'),
   gradeLootboxCss: readAsset('styles/grade-lootbox.css'),
-  gradeLootboxJs: readAsset('scripts/grade-lootbox.js'),
+  lootboxLensCss: readAsset('styles/lootbox-lens.css'),
+  lootboxLensShaderJs: readAsset('scripts/lootbox-lens-shader.js'),
+  lootboxLensCssJs: readAsset('scripts/lootbox-lens-css.js'),
+  gradeLootboxJs: readAsset('scripts/grade-lootbox.js')
 };
 
 function getGlobalTitlebarCss() {
@@ -953,7 +960,8 @@ const PORTAL_COMBINED_CSS = [
   ASSETS.hoSoCss,
   ASSETS.tkbCss,
   ASSETS.configModalCss,
-  ASSETS.gradeLootboxCss
+  ASSETS.gradeLootboxCss,
+  ASSETS.lootboxLensCss
 ].join('\n');
 
 const EXTERNAL_COMBINED_CSS = [
@@ -995,6 +1003,17 @@ function getEarlyBootstrapScript(useCustomShell, themeState = null) {
           const defaults = window.__UIT_DEFAULT_SETTINGS__?.appearance || {};
           if (localStorage.getItem('uit_sidebar_hidden') === null && defaults.hideSidebar) {
             localStorage.setItem('uit_sidebar_hidden', '1');
+          }
+
+          const expDefaults = window.__UIT_DEFAULT_SETTINGS__?.experimental || {};
+          if (localStorage.getItem('uit_cfg_fun_lootbox') === null && expDefaults.funLootbox) {
+            localStorage.setItem('uit_cfg_fun_lootbox', '1');
+          }
+          if (
+            localStorage.getItem('uit_cfg_fun_lootbox_lens') === null &&
+            ['shader', 'css'].includes(expDefaults.funLootboxLens)
+          ) {
+            localStorage.setItem('uit_cfg_fun_lootbox_lens', expDefaults.funLootboxLens);
           }
 
           const defaultMode = ['light', 'dark', 'system'].includes(defaults.colorScheme)
@@ -1225,6 +1244,7 @@ function isAuthorizedMainSender(event) {
     (!primaryMainWindow || primaryMainWindow.isDestroyed() || event.sender === primaryMainWindow.webContents)
   );
 }
+
 const CAPTURE_PROCESSES = new Set([
   'screenclippinghost.exe', // Windows Snipping Tool
   'snippingtool.exe',       // Windows 11 Snipping Tool recorder
@@ -1410,7 +1430,6 @@ let appConfig = readAppConfig();
 
 let appTray = null;
 let isAppQuitting = false;
-let hasShownTrayNotification = false;
 let isContentProtectionEnabled = Boolean(DEFAULT_SETTINGS.privacy.contentProtection);
 
 function restoreMainWindow() {
@@ -1467,7 +1486,6 @@ function ensureAppTray() {
   appTray.setContextMenu(contextMenu);
   appTray.on('click', restoreMainWindow);
   appTray.on('double-click', restoreMainWindow);
-  appTray.on('balloon-click', restoreMainWindow);
   return appTray;
 }
 
@@ -1683,6 +1701,8 @@ function injectCustomUI(webContents) {
       }
       if (!window.__uitGradeLootboxInjected) {
         window.__uitGradeLootboxInjected = true;
+        ${ASSETS.lootboxLensShaderJs}
+        ${ASSETS.lootboxLensCssJs}
         ${ASSETS.gradeLootboxJs}
       }
     })();
@@ -1784,12 +1804,8 @@ function createWindow() {
   mainWindow.on('close', (event) => {
     if (!isAppQuitting && appConfig.minimizeToTray) {
       event.preventDefault();
-      const tray = ensureAppTray();
+      ensureAppTray();
       mainWindow.hide();
-      if (!hasShownTrayNotification) {
-        hasShownTrayNotification = true;
-        notifyMinimizedToTray(tray);
-      }
     }
   });
 

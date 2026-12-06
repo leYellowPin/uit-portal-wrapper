@@ -3,6 +3,7 @@
   window.__uitGradeLootboxInitialized = true;
 
   const STORAGE_KEY_ENABLED = 'uit_cfg_fun_lootbox';
+  const STORAGE_KEY_LENS_MODE = 'uit_cfg_fun_lootbox_lens';
   const STORAGE_KEY_SOUND = 'uit_cfg_fun_lootbox_sound';
   const STORAGE_KEY_SAVED_DATA = 'uit_grade_lootbox_saved_data_v1';
   const STORAGE_KEY_UNSEEN_KEYS = 'uit_grade_lootbox_unseen_keys_v1';
@@ -15,8 +16,9 @@
   const WIN_INDEX = 44;
   const UNLOCK_DURATION_MS = 500;
   const SPIN_DURATION_MS = 5800;
+  const CENTER_LERP_DURATION_MS = 280;
   const GOLD_FLIP_DELAY_MS = 320;
-  const INSPECT_TRANSITION_DELAY_MS = 520;
+  const INSPECT_TRANSITION_DELAY_MS = 620;
 
   let cachedApiData = null;
   let allRollableItems = [];
@@ -31,13 +33,29 @@
   let currentRollIdx = 0;
   let isSpinning = false;
   let spinRafId = null;
+  let centerLerpRafId = null;
   let stageTimers = [];
   let skipActiveSpinFn = null;
   let audioCtx = null;
   let cachedNoiseBuffer = null;
+  let activeLensController = null;
+  let activeReelTiles = [];
 
-  const isFeatureEnabled = () => localStorage.getItem(STORAGE_KEY_ENABLED) === '1';
+  const isFeatureEnabled = () => {
+    const stored = localStorage.getItem(STORAGE_KEY_ENABLED);
+    if (stored === '1') return true;
+    if (stored === '0') return false;
+    return Boolean(window.__UIT_DEFAULT_SETTINGS__?.experimental?.funLootbox);
+  };
+
   const isSoundEnabled = () => localStorage.getItem(STORAGE_KEY_SOUND) !== '0';
+
+  const getLensMode = () => {
+    const stored = localStorage.getItem(STORAGE_KEY_LENS_MODE);
+    if (stored === 'css' || stored === 'shader') return stored;
+    const def = window.__UIT_DEFAULT_SETTINGS__?.experimental?.funLootboxLens;
+    return def === 'css' ? 'css' : 'shader';
+  };
 
   const hasNonEmptyValue = (val) =>
     val !== null && val !== undefined && String(val).trim() !== '';
@@ -786,10 +804,44 @@
     return id;
   };
 
+  const destroyActiveLens = () => {
+    if (activeLensController) {
+      activeLensController.destroy(activeReelTiles);
+      activeLensController = null;
+    }
+    activeReelTiles = [];
+  };
+
+  const ensureReelStageElements = (viewport, track) => {
+    let stage = document.getElementById('cd-lb-reel-stage');
+    if (!stage) {
+      stage = document.createElement('div');
+      stage.id = 'cd-lb-reel-stage';
+      stage.className = 'cd-lb-reel-stage';
+      viewport.insertBefore(stage, track);
+      stage.appendChild(track);
+    }
+
+    let glass = document.getElementById('cd-lb-lens-glass');
+    if (!glass) {
+      glass = document.createElement('div');
+      glass.id = 'cd-lb-lens-glass';
+      glass.className = 'cd-lb-lens-glass';
+      glass.setAttribute('aria-hidden', 'true');
+      viewport.appendChild(glass);
+    }
+
+    return { stage, glass };
+  };
+
   const stopActiveAnimation = () => {
     if (spinRafId !== null) {
       cancelAnimationFrame(spinRafId);
       spinRafId = null;
+    }
+    if (centerLerpRafId !== null) {
+      cancelAnimationFrame(centerLerpRafId);
+      centerLerpRafId = null;
     }
     stageTimers.forEach((id) => clearTimeout(id));
     stageTimers = [];
@@ -799,6 +851,37 @@
     document.getElementById('cd-lb-reel-needle')?.classList.remove('is-snapping');
     const unlockBanner = document.getElementById('cd-lb-unlock-banner');
     if (unlockBanner) unlockBanner.hidden = true;
+  };
+
+  const startCenterLerp = (track, fromX, toX, viewportWidth) => {
+    if (!track || Math.abs(toX - fromX) < 0.25) {
+      if (track) {
+        track.style.transform = `translate3d(${toX}px, 0, 0)`;
+      }
+      activeLensController?.update(activeReelTiles, toX, viewportWidth, TILE_STEP, TILE_WIDTH);
+      return;
+    }
+
+    const startTime = performance.now();
+    const step = (now) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / CENTER_LERP_DURATION_MS);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const currentX = fromX + (toX - fromX) * eased;
+
+      track.style.transform = `translate3d(${currentX.toFixed(2)}px, 0, 0)`;
+      activeLensController?.update(activeReelTiles, currentX, viewportWidth, TILE_STEP, TILE_WIDTH);
+
+      if (t < 1) {
+        centerLerpRafId = requestAnimationFrame(step);
+      } else {
+        centerLerpRafId = null;
+        track.style.transform = `translate3d(${toX}px, 0, 0)`;
+        activeLensController?.update(activeReelTiles, toX, viewportWidth, TILE_STEP, TILE_WIDTH);
+      }
+    };
+
+    centerLerpRafId = requestAnimationFrame(step);
   };
 
   const populateInspectCard = (item) => {
@@ -840,6 +923,8 @@
   };
 
   const revealInspectShowcase = (item) => {
+    destroyActiveLens();
+
     const viewport = document.getElementById('cd-lb-reel-viewport');
     const inspectCard = document.getElementById('cd-lb-inspect-card');
     if (viewport) viewport.hidden = true;
@@ -871,17 +956,16 @@
     }
   };
 
-  const finishCurrentSpin = (item, targetX, immediateSkip = false) => {
+  const finishCurrentSpin = (item, targetX, viewportWidth, immediateSkip = false) => {
     stopActiveAnimation();
 
     const rarity = getRarityInfo(item.score);
     const track = document.getElementById('cd-lb-reel-track');
     const needle = document.getElementById('cd-lb-reel-needle');
     const winnerTile = track?.querySelector('[data-winner-tile="1"]') || null;
+    const winCenter = WIN_INDEX * TILE_STEP + TILE_WIDTH / 2;
+    const centeredX = Math.round(viewportWidth / 2 - winCenter);
 
-    if (track) {
-      track.style.transform = `translate3d(${targetX}px, 0, 0)`;
-    }
     if (needle) {
       needle.classList.add('is-snapping');
     }
@@ -890,10 +974,20 @@
     }
 
     if (immediateSkip) {
+      if (track) {
+        track.style.transform = `translate3d(${centeredX}px, 0, 0)`;
+      }
+      activeLensController?.update(activeReelTiles, centeredX, viewportWidth, TILE_STEP, TILE_WIDTH);
       playRevealSound(item.score);
       revealInspectShowcase(item);
       return;
     }
+
+    if (track) {
+      track.style.transform = `translate3d(${targetX}px, 0, 0)`;
+    }
+    activeLensController?.update(activeReelTiles, targetX, viewportWidth, TILE_STEP, TILE_WIDTH);
+    startCenterLerp(track, targetX, centeredX, viewportWidth);
 
     if (rarity.isGold && winnerTile) {
       scheduleStageTimer(() => {
@@ -921,6 +1015,7 @@
 
   const startSpinForIndex = (idx) => {
     stopActiveAnimation();
+    destroyActiveLens();
     currentRollIdx = idx;
     const item = rollQueue[idx];
     if (!item) return;
@@ -944,11 +1039,16 @@
 
     if (!viewport || !track) return;
 
+    const { stage } = ensureReelStageElements(viewport, track);
+    const lensMode = getLensMode();
+    viewport.dataset.lensMode = lensMode;
+
     const winnerRarity = getRarityInfo(item.score);
     const nearMissOffset =
       !winnerRarity.isGold && Math.random() < 0.45 ? (Math.random() < 0.5 ? -1 : 1) : 0;
 
     const frag = document.createDocumentFragment();
+    const tiles = [];
     for (let i = 0; i < TOTAL_TILES; i += 1) {
       const isWinner = i === WIN_INDEX;
       let scoreText;
@@ -959,9 +1059,18 @@
       } else {
         scoreText = generateDecoyScore();
       }
-      frag.appendChild(buildReelTile(scoreText, isWinner));
+      const tile = buildReelTile(scoreText, isWinner);
+      tiles.push(tile);
+      frag.appendChild(tile);
     }
     track.replaceChildren(frag);
+    activeReelTiles = tiles;
+
+    if (lensMode === 'css' && window.UITLootboxLensCSS) {
+      activeLensController = window.UITLootboxLensCSS.mount(viewport);
+    } else if (window.UITLootboxLensShader) {
+      activeLensController = window.UITLootboxLensShader.mount(viewport, stage);
+    }
 
     const viewportWidth = viewport.clientWidth || 860;
     const jitter = (Math.random() - 0.5) * (TILE_WIDTH * 0.56);
@@ -970,9 +1079,10 @@
     const startX = Math.round(viewportWidth / 2 - TILE_WIDTH / 2);
 
     track.style.transform = `translate3d(${startX}px, 0, 0)`;
+    activeLensController?.update(activeReelTiles, startX, viewportWidth, TILE_STEP, TILE_WIDTH);
 
     isSpinning = true;
-    skipActiveSpinFn = () => finishCurrentSpin(item, targetX, true);
+    skipActiveSpinFn = () => finishCurrentSpin(item, targetX, viewportWidth, true);
     if (skipBtn) skipBtn.onclick = skipActiveSpinFn;
 
     playUnlockSound(0);
@@ -1000,6 +1110,7 @@
         if (snappedX !== lastRenderedX) {
           lastRenderedX = snappedX;
           track.style.transform = `translate3d(${snappedX}px, 0, 0)`;
+          activeLensController?.update(activeReelTiles, snappedX, viewportWidth, TILE_STEP, TILE_WIDTH);
         }
 
         const centerOffset = viewportWidth / 2 - currentX;
@@ -1012,7 +1123,7 @@
         if (t < 1) {
           spinRafId = requestAnimationFrame(step);
         } else {
-          finishCurrentSpin(item, targetX, false);
+          finishCurrentSpin(item, targetX, viewportWidth, false);
         }
       };
 
@@ -1141,6 +1252,7 @@
 
     document.getElementById('cd-lb-back-to-list-btn')?.addEventListener('click', () => {
       stopActiveAnimation();
+      destroyActiveLens();
       showView('select');
     });
 
@@ -1164,6 +1276,12 @@
       startSpinForIndex(0);
     });
 
+    window.addEventListener('resize', () => {
+      if (!overlay.hidden) {
+        activeLensController?.resize();
+      }
+    });
+
     return overlay;
   };
 
@@ -1171,6 +1289,7 @@
     const overlay = ensureLootboxModalMounted();
     if (!overlay) return;
     stopActiveAnimation();
+    destroyActiveLens();
     syncSoundButtonUI();
     showView('select');
     overlay.hidden = false;
@@ -1179,6 +1298,7 @@
 
   const closeLootboxModal = () => {
     stopActiveAnimation();
+    destroyActiveLens();
     const overlay = document.getElementById('cd-lootbox-modal-overlay');
     if (overlay) overlay.hidden = true;
   };

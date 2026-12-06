@@ -1,0 +1,95 @@
+/* Config modal subpanel row for lens renderer mode */
+.cd-config-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cd-config-subinfo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cd-config-subtitle {
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: var(--col-head-text, #f0f6fc);
+  cursor: pointer;
+}
+
+.cd-config-subdesc {
+  font-size: 0.79rem;
+  line-height: 1.4;
+  color: var(--col-sec-text, #8b949e);
+}
+
+/* Reel container, dynamic needle height, and center optical lens */
+#cd-lb-reel-viewport {
+  height: 320px !important;
+}
+
+.cd-lb-reel-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  z-index: 1;
+}
+
+#cd-lb-reel-viewport[data-lens-mode] #cd-lb-reel-needle {
+  height: calc(146px * var(--cd-lb-needle-scale, 1)) !important;
+  transform: translate(-50%, -50%) !important;
+  transition: background-color 0.16s ease !important;
+  z-index: 5 !important;
+}
+
+#cd-lb-reel-viewport[data-lens-mode] #cd-lb-reel-needle.is-snapping {
+  transform: translate(-50%, -50%) !important;
+}
+
+.cd-lb-lens-glass {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--cd-lb-lens-glass-size, 306px);
+  height: var(--cd-lb-lens-glass-size, 306px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 4;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 0 18px rgba(255, 255, 255, 0.045),
+    inset 0 8px 14px rgba(255, 255, 255, 0.055),
+    0 0 22px rgba(0, 0, 0, 0.18);
+  background: radial-gradient(
+    circle at 32% 28%,
+    rgba(255, 255, 255, 0.055) 0%,
+    rgba(255, 255, 255, 0.01) 48%,
+    rgba(0, 0, 0, 0.07) 100%
+  );
+}
+
+.cd-lb-reel-viewport[data-lens-mode="shader"] .cd-lb-lens-glass {
+  display: none;
+}
+
+#cd-lb-reel-viewport[data-lens-mode="shader"] .cd-lb-tile.is-winner {
+  transform: none !important;
+}
+
+#cd-lb-reel-viewport[data-lens-mode="css"] .cd-lb-tile {
+  position: relative;
+  will-change: transform;
+  transform-origin: center center;
+  transition: border-color 0.2s ease !important;
+}
+
+#cd-lb-reel-viewport[data-lens-mode="css"] .cd-lb-tile.is-winner {
+  z-index: 30 !important;
+}

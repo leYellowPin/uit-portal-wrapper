@@ -8,7 +8,8 @@
     anonOverrides: 'uit_cfg_anon_overrides',
     maskStats: 'uit_cfg_mask_stats',
     contentProtection: 'uit_cfg_content_protection',
-    funLootbox: 'uit_cfg_fun_lootbox'
+    funLootbox: 'uit_cfg_fun_lootbox',
+    funLootboxLens: 'uit_cfg_fun_lootbox_lens'
   };
 
   const getDefaultSettings = () => {
@@ -27,7 +28,10 @@
         contentProtection: Boolean(raw?.privacy?.contentProtection)
       },
       experimental: {
-        funLootbox: Boolean(raw?.experimental?.funLootbox)
+        funLootbox: Boolean(raw?.experimental?.funLootbox),
+        funLootboxLens: ['shader', 'css'].includes(raw?.experimental?.funLootboxLens)
+          ? raw.experimental.funLootboxLens
+          : 'shader'
       }
     };
   };
@@ -105,6 +109,11 @@
     readBoolSetting(STORAGE_KEYS.maskStats, getDefaultSettings().privacy.maskStats);
   const isFunLootboxEnabled = () =>
     readBoolSetting(STORAGE_KEYS.funLootbox, getDefaultSettings().experimental.funLootbox);
+  const getFunLootboxLens = () => {
+    const stored = localStorage.getItem(STORAGE_KEYS.funLootboxLens);
+    if (stored === 'shader' || stored === 'css') return stored;
+    return getDefaultSettings().experimental.funLootboxLens;
+  };
   const isContentProtectionEnabled = () => {
     const stored = localStorage.getItem(STORAGE_KEYS.contentProtection);
     if (stored === null) {
@@ -513,22 +522,6 @@
     overlay.__recomputeSectionOffsets?.();
   };
 
-  window.__uitConfig = {
-    isSemiAnonEnabled,
-    isSemiAnonLocked,
-    getEffectiveProfile,
-    bindTrangChuAnonEditor,
-    syncBodyPrivacyClasses,
-    syncThemeWidget,
-    setCaptureDetected: (capturing) => {
-      hasNativeCaptureBridge = true;
-      externalCaptureDetected = Boolean(capturing);
-      syncBodyPrivacyClasses();
-    },
-    openModal: () => openConfigModal(),
-    closeModal: () => closeConfigModal()
-  };
-
   let initialHardwareAccel = null;
   let lastFocusedElement = null;
 
@@ -570,13 +563,6 @@
     const tabs = Array.from(overlay.querySelectorAll('.cd-config-tab'));
     const sections = Array.from(overlay.querySelectorAll('.cd-config-section'));
 
-    const funLootboxInput = document.getElementById('cd-cfg-fun-lootbox');
-    funLootboxInput?.addEventListener('change', () => {
-      localStorage.setItem(STORAGE_KEYS.funLootbox, funLootboxInput.checked ? '1' : '0');
-      syncBodyPrivacyClasses();
-      window.__syncGradeLootboxButton?.();
-    });
-
     const setActiveTab = (targetId) => {
       tabs.forEach((tab) => {
         const isActive = tab.dataset.target === targetId;
@@ -603,6 +589,25 @@
         top: Math.round(sec.getBoundingClientRect().top - baseTop + currentScroll)
       }));
     };
+
+    const funLootboxInput = document.getElementById('cd-cfg-fun-lootbox');
+    const lootboxLensBox = document.getElementById('cd-cfg-lootbox-lens-box');
+    const funLootboxLensSelect = document.getElementById('cd-cfg-fun-lootbox-lens');
+
+    funLootboxInput?.addEventListener('change', () => {
+      const enabled = funLootboxInput.checked;
+      localStorage.setItem(STORAGE_KEYS.funLootbox, enabled ? '1' : '0');
+      if (lootboxLensBox) lootboxLensBox.hidden = !enabled;
+      syncBodyPrivacyClasses();
+      recomputeSectionOffsets();
+      window.__syncGradeLootboxButton?.();
+    });
+
+    funLootboxLensSelect?.addEventListener('change', () => {
+      const mode = funLootboxLensSelect.value === 'css' ? 'css' : 'shader';
+      localStorage.setItem(STORAGE_KEYS.funLootboxLens, mode);
+      window.__syncGradeLootboxButton?.();
+    });
 
     let programmaticTargetId = '';
     let programmaticTimer = null;
@@ -1002,6 +1007,7 @@
   const syncModalValues = async () => {
     const semiEnabled = isSemiAnonEnabled();
     const overrides = getAnonOverrides();
+    const funLootboxEnabled = isFunLootboxEnabled();
 
     const semiAnonInput = document.getElementById('cd-cfg-semi-anon');
     const anonEditorBox = document.getElementById('cd-cfg-anon-editor-box');
@@ -1010,6 +1016,8 @@
     const maskStatsInput = document.getElementById('cd-cfg-mask-stats');
     const contentProtectionInput = document.getElementById('cd-cfg-content-protection');
     const funLootboxInput = document.getElementById('cd-cfg-fun-lootbox');
+    const lootboxLensBox = document.getElementById('cd-cfg-lootbox-lens-box');
+    const funLootboxLensSelect = document.getElementById('cd-cfg-fun-lootbox-lens');
 
     if (semiAnonInput) semiAnonInput.checked = semiEnabled;
     if (anonEditorBox) anonEditorBox.hidden = !semiEnabled;
@@ -1017,7 +1025,9 @@
     if (anonMetaInput) anonMetaInput.value = sanitizeAnonMeta(overrides.meta || '');
     if (maskStatsInput) maskStatsInput.checked = isMaskStatsEnabled();
     if (contentProtectionInput) contentProtectionInput.checked = isContentProtectionEnabled();
-    if (funLootboxInput) funLootboxInput.checked = isFunLootboxEnabled();
+    if (funLootboxInput) funLootboxInput.checked = funLootboxEnabled;
+    if (lootboxLensBox) lootboxLensBox.hidden = !funLootboxEnabled;
+    if (funLootboxLensSelect) funLootboxLensSelect.value = getFunLootboxLens();
     syncAnonLockState();
 
     const hideSidebarInput = document.getElementById('cd-cfg-hide-sidebar');
@@ -1108,6 +1118,25 @@
     }
     lastFocusedElement = null;
   };
+
+  window.__uitConfig = {
+    isSemiAnonEnabled,
+    isSemiAnonLocked,
+    getEffectiveProfile,
+    bindTrangChuAnonEditor,
+    syncBodyPrivacyClasses,
+    syncThemeWidget,
+    setCaptureDetected: (capturing) => {
+      hasNativeCaptureBridge = true;
+      externalCaptureDetected = Boolean(capturing);
+      syncBodyPrivacyClasses();
+    },
+    openModal: () => openConfigModal(),
+    closeModal: () => closeConfigModal()
+  };
+
+  window.__openConfigModal = openConfigModal;
+  window.__closeConfigModal = closeConfigModal;
 
   document.addEventListener('keydown', (e) => {
     const overlay = document.getElementById('cd-config-modal-overlay');

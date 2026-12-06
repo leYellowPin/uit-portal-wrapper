@@ -659,7 +659,7 @@ body:not(.cd-fun-lootbox-enabled) #cd-grade-lootbox-trigger-btn {
 .cd-lb-reel-viewport {
   position: relative !important;
   width: 100% !important;
-  height: 162px !important;
+  height: 320px !important;
   background: transparent !important;
   border: none !important;
   overflow: hidden !important;
