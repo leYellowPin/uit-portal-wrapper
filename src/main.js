@@ -1309,6 +1309,16 @@ let appConfig = readAppConfig();
 let appTray = null;
 let isAppQuitting = false;
 
+function restoreMainWindow() {
+  if (!primaryMainWindow || primaryMainWindow.isDestroyed()) return;
+  if (primaryMainWindow.isMinimized()) {
+    primaryMainWindow.restore();
+  }
+  if (!primaryMainWindow.isVisible()) {
+    primaryMainWindow.show();
+  }
+  primaryMainWindow.focus();
+}
 function ensureAppTray() {
   if (appTray && !appTray.isDestroyed()) return appTray;
   const iconPath =
@@ -1322,12 +1332,7 @@ function ensureAppTray() {
   const contextMenu = Menu.buildFromTemplate([
     {
       label: 'Mở Cổng thông tin UIT',
-      click: () => {
-        if (primaryMainWindow && !primaryMainWindow.isDestroyed()) {
-          primaryMainWindow.show();
-          primaryMainWindow.focus();
-        }
-      }
+      click: restoreMainWindow
     },
     { type: 'separator' },
     {
@@ -1339,12 +1344,7 @@ function ensureAppTray() {
     }
   ]);
   appTray.setContextMenu(contextMenu);
-  appTray.on('double-click', () => {
-    if (primaryMainWindow && !primaryMainWindow.isDestroyed()) {
-      primaryMainWindow.show();
-      primaryMainWindow.focus();
-    }
-  });
+  appTray.on('double-click', restoreMainWindow);
   return appTray;
 }
 
@@ -1826,21 +1826,31 @@ app.on('web-contents-created', (_, contents) => {
   });
 });
 
-app.whenReady().then(() => {
-  registerThemeAssetProtocol();
-  createWindow();
-  capturePollTimer = setInterval(async () => {
-  const capturing = await checkWindowsCaptureActive();
-  if (capturing !== lastCaptureState) {
-    lastCaptureState = capturing;
-    BrowserWindow.getAllWindows().forEach((win) => {
-      if (!win.isDestroyed()) {
-        win.webContents.send('uit-config:capture-state', { capturing });
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    restoreMainWindow();
+  });
+
+  app.whenReady().then(() => {
+    registerThemeAssetProtocol();
+    createWindow();
+    capturePollTimer = setInterval(async () => {
+      const capturing = await checkWindowsCaptureActive();
+      if (capturing !== lastCaptureState) {
+        lastCaptureState = capturing;
+        BrowserWindow.getAllWindows().forEach((win) => {
+          if (!win.isDestroyed()) {
+            win.webContents.send('uit-config:capture-state', { capturing });
+          }
+        });
       }
-    });
-  }
-}, 2000);
-});
+    }, 2000);
+  });
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
