@@ -57,10 +57,11 @@ function readAssetFromCandidates(relativePaths) {
 }
 
 function readJsonAsset(relativePath, fallback = { items: [], excludeTitles: [] }) {
-  const raw = readAsset(relativePath);
-  if (!raw) return fallback;
+  const normalized = String(relativePath || '').replace(/^[\/]+/, '');
+  const fullPath = path.join(__dirname, normalized);
+  if (!fs.existsSync(fullPath)) return fallback;
   try {
-    const parsed = JSON.parse(raw);
+    const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
     if (Array.isArray(parsed)) {
       return { items: parsed, excludeTitles: [] };
     }

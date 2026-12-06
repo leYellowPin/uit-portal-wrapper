@@ -1,9 +1,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const configResourceDir = fs.existsSync(path.join(__dirname, 'src/config'))
-  ? path.join(__dirname, 'src/config')
-  : path.join(__dirname, 'config');
+const defaultSettingsResource = fs.existsSync(path.join(__dirname, 'src/config/default-settings.json'))
+  ? path.join(__dirname, 'src/config/default-settings.json')
+  : path.join(__dirname, 'config/default-settings.json');
 
 module.exports = {
   packagerConfig: {
@@ -12,7 +12,7 @@ module.exports = {
     icon: path.join(__dirname, 'build/icon'),
     extraResource: [
       path.join(__dirname, 'build/icon.ico'),
-      ...(fs.existsSync(configResourceDir) ? [configResourceDir] : [])
+      ...(fs.existsSync(defaultSettingsResource) ? [defaultSettingsResource] : [])
     ],
     ignore: [
       /^\/\.git/,
