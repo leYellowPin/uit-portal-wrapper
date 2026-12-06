@@ -1,13 +1,18 @@
 const fs = require('fs');
 const path = require('path');
 
+const configResourceDir = fs.existsSync(path.join(__dirname, 'src/config'))
+  ? path.join(__dirname, 'src/config')
+  : path.join(__dirname, 'config');
+
 module.exports = {
   packagerConfig: {
     asar: true,
     prune: true,
     icon: path.join(__dirname, 'build/icon'),
     extraResource: [
-      path.join(__dirname, 'build/icon.ico')
+      path.join(__dirname, 'build/icon.ico'),
+      ...(fs.existsSync(configResourceDir) ? [configResourceDir] : [])
     ],
     ignore: [
       /^\/\.git/,

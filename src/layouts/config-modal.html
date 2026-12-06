@@ -109,11 +109,23 @@
               <div class="cd-config-item-info">
                 <label class="cd-config-item-label" for="cd-cfg-mask-stats">Làm mờ thông tin cá nhân [Experimental]</label>
                 <p class="cd-config-item-desc">
-                  Làm mờ thông tin cá nhân (nếu chưa chỉnh sửa) trên Trang chủ. Di chuột lên thông tin để hiện. Tự động ẩn ứng dụng khi chụp màn hình.
+                  Làm mờ một số thông tin cá nhân trên Trang chủ. Di chuột lên thông tin để hiện.
                 </p>
               </div>
               <label class="cd-switch">
                 <input type="checkbox" id="cd-cfg-mask-stats" />
+                <span class="cd-switch-slider"></span>
+              </label>
+            </div>
+            <div class="cd-config-item">
+              <div class="cd-config-item-info">
+                <label class="cd-config-item-label" for="cd-cfg-content-protection">Chống chụp màn hình</label>
+                <p class="cd-config-item-desc">
+                  Tự động ẩn cửa sổ ứng dụng khỏi các công cụ chụp và quay màn hình.
+                </p>
+              </div>
+              <label class="cd-switch">
+                <input type="checkbox" id="cd-cfg-content-protection" />
                 <span class="cd-switch-slider"></span>
               </label>
             </div>
@@ -255,14 +267,22 @@
 
             <div class="cd-config-item">
               <div class="cd-config-item-info">
-                <div class="cd-config-item-label">Xóa bộ nhớ đệm (Cache)</div>
-                <p id="cd-cfg-cache-desc" class="cd-config-item-desc">
-                  Xóa tệp tạm của trình duyệt và dữ liệu tải trước trang (không làm đăng xuất tài khoản).
+                <label class="cd-config-item-label" for="cd-cfg-clear-cache-btn">Xóa bộ nhớ đệm</label>
+                <p class="cd-config-item-desc" id="cd-cfg-cache-desc">
+                  Xóa dữ liệu tạm thời của trình duyệt.
                 </p>
               </div>
-              <button type="button" id="cd-cfg-clear-cache-btn" class="cd-config-btn">
-                Xóa bộ nhớ đệm
-              </button>
+              <button type="button" class="cd-config-btn" id="cd-cfg-clear-cache-btn">Xóa bộ nhớ đệm</button>
+            </div>
+
+            <div class="cd-config-item">
+              <div class="cd-config-item-info">
+                <label class="cd-config-item-label" for="cd-cfg-reset-defaults-btn">Khôi phục cài đặt mặc định</label>
+                <p class="cd-config-item-desc">
+                  Đặt lại toàn bộ tùy chọn về giá trị mặc định.
+                </p>
+              </div>
+              <button type="button" class="cd-config-btn" id="cd-cfg-reset-defaults-btn">Khôi phục mặc định</button>
             </div>
 
             <div class="cd-config-about-card">

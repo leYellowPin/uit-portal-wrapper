@@ -7,7 +7,35 @@
     anonLocked: 'uit_cfg_anon_locked',
     anonOverrides: 'uit_cfg_anon_overrides',
     maskStats: 'uit_cfg_mask_stats',
+    contentProtection: 'uit_cfg_content_protection',
     funLootbox: 'uit_cfg_fun_lootbox'
+  };
+
+  const getDefaultSettings = () => {
+    const raw = window.__UIT_DEFAULT_SETTINGS__;
+    return {
+      appearance: {
+        colorScheme: ['light', 'dark', 'system'].includes(raw?.appearance?.colorScheme)
+          ? raw.appearance.colorScheme
+          : 'system',
+        hideSidebar: Boolean(raw?.appearance?.hideSidebar)
+      },
+      privacy: {
+        semiAnon: Boolean(raw?.privacy?.semiAnon),
+        anonLocked: Boolean(raw?.privacy?.anonLocked),
+        maskStats: Boolean(raw?.privacy?.maskStats),
+        contentProtection: Boolean(raw?.privacy?.contentProtection)
+      },
+      experimental: {
+        funLootbox: Boolean(raw?.experimental?.funLootbox)
+      }
+    };
+  };
+
+  const readBoolSetting = (key, fallbackValue) => {
+    const stored = localStorage.getItem(key);
+    if (stored === null) return Boolean(fallbackValue);
+    return stored === '1';
   };
 
   const ANON_MAX_LEN = 128;
@@ -69,9 +97,25 @@
     return sanitizedFull;
   };
 
-  const isSemiAnonEnabled = () => localStorage.getItem(STORAGE_KEYS.semiAnon) === '1';
-  const isSemiAnonLocked = () => localStorage.getItem(STORAGE_KEYS.anonLocked) === '1';
-  const isMaskStatsEnabled = () => localStorage.getItem(STORAGE_KEYS.maskStats) === '1';
+  const isSemiAnonEnabled = () =>
+    readBoolSetting(STORAGE_KEYS.semiAnon, getDefaultSettings().privacy.semiAnon);
+  const isSemiAnonLocked = () =>
+    readBoolSetting(STORAGE_KEYS.anonLocked, getDefaultSettings().privacy.anonLocked);
+  const isMaskStatsEnabled = () =>
+    readBoolSetting(STORAGE_KEYS.maskStats, getDefaultSettings().privacy.maskStats);
+  const isFunLootboxEnabled = () =>
+    readBoolSetting(STORAGE_KEYS.funLootbox, getDefaultSettings().experimental.funLootbox);
+  const isContentProtectionEnabled = () => {
+    const stored = localStorage.getItem(STORAGE_KEYS.contentProtection);
+    if (stored === null) {
+      if (localStorage.getItem(STORAGE_KEYS.maskStats) === '1') {
+        localStorage.setItem(STORAGE_KEYS.contentProtection, '1');
+        return true;
+      }
+      return getDefaultSettings().privacy.contentProtection;
+    }
+    return stored === '1';
+  };
 
   const getAnonOverrides = () => {
     const data = readJson(STORAGE_KEYS.anonOverrides, {});
@@ -157,7 +201,7 @@
     document.body.classList.toggle('cd-mask-unmodified-name', maskEnabled && !nameModified);
     document.body.classList.toggle('cd-mask-unmodified-avatar', maskEnabled && !avatarModified);
     document.body.classList.toggle('cd-mask-unmodified-meta', maskEnabled && !metaModified);
-    document.body.classList.toggle('cd-fun-lootbox-enabled', localStorage.getItem(STORAGE_KEYS.funLootbox) === '1');
+    document.body.classList.toggle('cd-fun-lootbox-enabled', isFunLootboxEnabled());
   };
 
   // Hook navigator.mediaDevices.getDisplayMedia in renderer
@@ -331,7 +375,8 @@
 
     const schemeSelect = document.getElementById('cd-cfg-color-scheme');
     if (schemeSelect) {
-      schemeSelect.value = localStorage.getItem('uit_theme_mode') || 'system';
+      schemeSelect.value =
+        localStorage.getItem('uit_theme_mode') || getDefaultSettings().appearance.colorScheme;
     }
 
     const iconWrapEl = document.getElementById('cd-cfg-theme-icon-wrap');
@@ -658,6 +703,7 @@
     const anonAvatarInput = document.getElementById('cd-cfg-anon-avatar-input');
     const anonResetBtn = document.getElementById('cd-cfg-anon-reset-btn');
     const maskStatsInput = document.getElementById('cd-cfg-mask-stats');
+    const contentProtectionInput = document.getElementById('cd-cfg-content-protection');
 
     const refreshProfileView = () => {
       syncBodyPrivacyClasses();
@@ -726,8 +772,13 @@
     maskStatsInput?.addEventListener('change', () => {
       const enabled = maskStatsInput.checked;
       localStorage.setItem(STORAGE_KEYS.maskStats, enabled ? '1' : '0');
-      syncNativeContentProtection(enabled);
       syncBodyPrivacyClasses();
+    });
+
+    contentProtectionInput?.addEventListener('change', () => {
+      const enabled = contentProtectionInput.checked;
+      localStorage.setItem(STORAGE_KEYS.contentProtection, enabled ? '1' : '0');
+      syncNativeContentProtection(enabled);
     });
 
     // Appearance controls
@@ -858,6 +909,93 @@
       }, 1600);
     });
 
+    // Reset to Defaults control
+    const resetDefaultsBtn = document.getElementById('cd-cfg-reset-defaults-btn');
+    let resetConfirmPending = false;
+    let resetConfirmTimer = null;
+
+    resetDefaultsBtn?.addEventListener('click', async () => {
+      if (!resetConfirmPending) {
+        resetConfirmPending = true;
+        resetDefaultsBtn.textContent = 'Xác nhận khôi phục?';
+        clearTimeout(resetConfirmTimer);
+        resetConfirmTimer = setTimeout(() => {
+          resetConfirmPending = false;
+          if (!resetDefaultsBtn.disabled) {
+            resetDefaultsBtn.textContent = 'Khôi phục mặc định';
+          }
+        }, 3000);
+        return;
+      }
+
+      resetConfirmPending = false;
+      clearTimeout(resetConfirmTimer);
+      resetDefaultsBtn.disabled = true;
+      resetDefaultsBtn.textContent = 'Đang khôi phục...';
+
+      try {
+        const res = typeof window.uitConfig?.resetDefaults === 'function'
+          ? await window.uitConfig.resetDefaults()
+          : null;
+
+        if (res?.defaultSettings) {
+          window.__UIT_DEFAULT_SETTINGS__ = res.defaultSettings;
+        }
+
+        const defaults = getDefaultSettings();
+
+        Object.values(STORAGE_KEYS).forEach((key) => localStorage.removeItem(key));
+        localStorage.removeItem('uit_theme_mode');
+        localStorage.removeItem('uit_sidebar_hidden');
+
+        if (defaults.appearance.hideSidebar) {
+          localStorage.setItem('uit_sidebar_hidden', '1');
+        }
+
+        if (typeof window.__setThemeColorScheme === 'function') {
+          await window.__setThemeColorScheme(defaults.appearance.colorScheme);
+        } else {
+          const mode = defaults.appearance.colorScheme;
+          const effective = (mode === 'light' || mode === 'dark')
+            ? mode
+            : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          document.documentElement?.setAttribute('data-theme', effective);
+        }
+
+        if (res?.themeState) {
+          window.__UIT_THEME_STATE__ = res.themeState;
+          if (typeof window.__applyThemeState === 'function') {
+            window.__applyThemeState(res.themeState);
+          }
+        }
+
+        const currentlyHidden = document.body?.classList.contains('cd-sidebar-hidden') ||
+          document.documentElement?.classList.contains('cd-sidebar-hidden');
+        if (typeof currentlyHidden === 'boolean' && currentlyHidden !== defaults.appearance.hideSidebar) {
+          document.getElementById('cd-toggle-sidebar-btn')?.click();
+        }
+
+        syncNativeContentProtection(isContentProtectionEnabled());
+        refreshProfileView();
+        window.__syncGradeLootboxButton?.();
+        await syncModalValues();
+
+        if (restartBanner && initialHardwareAccel !== null && res?.appConfig) {
+          restartBanner.hidden = Boolean(res.appConfig.hardwareAcceleration) === initialHardwareAccel;
+        }
+        recomputeSectionOffsets();
+
+        resetDefaultsBtn.textContent = 'Đã khôi phục mặc định';
+      } catch {
+        resetDefaultsBtn.textContent = 'Khôi phục thất bại';
+      }
+
+      setTimeout(() => {
+        resetDefaultsBtn.disabled = false;
+        resetDefaultsBtn.textContent = 'Khôi phục mặc định';
+      }, 1600);
+    });
+
     return overlay;
   };
 
@@ -870,6 +1008,7 @@
     const anonNameInput = document.getElementById('cd-cfg-anon-name');
     const anonMetaInput = document.getElementById('cd-cfg-anon-meta');
     const maskStatsInput = document.getElementById('cd-cfg-mask-stats');
+    const contentProtectionInput = document.getElementById('cd-cfg-content-protection');
     const funLootboxInput = document.getElementById('cd-cfg-fun-lootbox');
 
     if (semiAnonInput) semiAnonInput.checked = semiEnabled;
@@ -877,12 +1016,16 @@
     if (anonNameInput) anonNameInput.value = sanitizeAnonText(overrides.name || '');
     if (anonMetaInput) anonMetaInput.value = sanitizeAnonMeta(overrides.meta || '');
     if (maskStatsInput) maskStatsInput.checked = isMaskStatsEnabled();
-    if (funLootboxInput) funLootboxInput.checked = localStorage.getItem(STORAGE_KEYS.funLootbox) === '1';
+    if (contentProtectionInput) contentProtectionInput.checked = isContentProtectionEnabled();
+    if (funLootboxInput) funLootboxInput.checked = isFunLootboxEnabled();
     syncAnonLockState();
 
     const hideSidebarInput = document.getElementById('cd-cfg-hide-sidebar');
     if (hideSidebarInput) {
-      hideSidebarInput.checked = localStorage.getItem('uit_sidebar_hidden') === '1';
+      hideSidebarInput.checked = readBoolSetting(
+        'uit_sidebar_hidden',
+        getDefaultSettings().appearance.hideSidebar
+      );
     }
 
     await syncThemeWidget();
@@ -1071,6 +1214,6 @@
     }
   }, true);
 
-  syncNativeContentProtection(isMaskStatsEnabled());
+  syncNativeContentProtection(isContentProtectionEnabled());
   syncBodyPrivacyClasses();
 })();

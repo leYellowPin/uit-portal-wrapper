@@ -1,4 +1,4 @@
-const { app, BrowserWindow, session, ipcMain, dialog, protocol, Tray, Menu } = require('electron');
+const { app, BrowserWindow, session, ipcMain, dialog, protocol, Tray, Menu, Notification } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -76,6 +76,76 @@ function readJsonAsset(relativePath, fallback = { items: [], excludeTitles: [] }
     return fallback;
   }
 }
+
+function readDefaultSettings() {
+  const fallback = {
+    system: {
+      openAtLogin: false,
+      minimizeToTray: false,
+      hardwareAcceleration: false
+    },
+    appearance: {
+      colorScheme: 'system',
+      hideSidebar: false,
+      themePack: {
+        themeDir: '',
+        enabled: true
+      }
+    },
+    privacy: {
+      semiAnon: false,
+      anonLocked: false,
+      maskStats: false,
+      contentProtection: false
+    },
+    experimental: {
+      funLootbox: false
+    }
+  };
+
+  const raw = readAsset('config/default-settings.json');
+  if (!raw) return fallback;
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return fallback;
+
+    const rawScheme = String(parsed.appearance?.colorScheme || '').trim().toLowerCase();
+    const colorScheme = ['light', 'dark', 'system'].includes(rawScheme) ? rawScheme : 'system';
+
+    return {
+      system: {
+        openAtLogin: Boolean(parsed.system?.openAtLogin),
+        minimizeToTray: Boolean(parsed.system?.minimizeToTray),
+        hardwareAcceleration: Boolean(parsed.system?.hardwareAcceleration)
+      },
+      appearance: {
+        colorScheme,
+        hideSidebar: Boolean(parsed.appearance?.hideSidebar),
+        themePack: {
+          themeDir: typeof parsed.appearance?.themePack?.themeDir === 'string'
+            ? parsed.appearance.themePack.themeDir.trim()
+            : '',
+          enabled: parsed.appearance?.themePack?.enabled !== false
+        }
+      },
+      privacy: {
+        semiAnon: Boolean(parsed.privacy?.semiAnon),
+        anonLocked: Boolean(parsed.privacy?.anonLocked),
+        maskStats: Boolean(parsed.privacy?.maskStats),
+        contentProtection: Boolean(parsed.privacy?.contentProtection)
+      },
+      experimental: {
+        funLootbox: Boolean(parsed.experimental?.funLootbox)
+      }
+    };
+  } catch (err) {
+    console.error('[UIT Wrapper] Failed to parse config/default-settings.json:', err);
+    return fallback;
+  }
+}
+
+let DEFAULT_SETTINGS = readDefaultSettings();
 
 const MIME_BY_EXT = {
   '.png': 'image/png',
@@ -195,18 +265,31 @@ function getThemeConfigPath() {
   return path.join(app.getPath('userData'), 'uit-theme-pack.json');
 }
 
+function resolveDefaultThemeDir(rawDir) {
+  const trimmed = String(rawDir || '').trim();
+  if (!trimmed) return '';
+  if (path.isAbsolute(trimmed)) return trimmed;
+  const baseDir = app.isPackaged && process.resourcesPath ? process.resourcesPath : __dirname;
+  return path.resolve(baseDir, trimmed);
+}
+
 function readPersistedThemeConfig() {
+  const fallbackTheme = {
+    themeDir: resolveDefaultThemeDir(DEFAULT_SETTINGS.appearance.themePack.themeDir),
+    enabled: Boolean(DEFAULT_SETTINGS.appearance.themePack.enabled)
+  };
+
   try {
     const cfgPath = getThemeConfigPath();
-    if (!fs.existsSync(cfgPath)) return { themeDir: '', enabled: true };
+    if (!fs.existsSync(cfgPath)) return fallbackTheme;
     const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-    if (!parsed || typeof parsed !== 'object') return { themeDir: '', enabled: true };
+    if (!parsed || typeof parsed !== 'object') return fallbackTheme;
     return {
-      themeDir: typeof parsed.themeDir === 'string' ? parsed.themeDir : '',
+      themeDir: typeof parsed.themeDir === 'string' ? parsed.themeDir : fallbackTheme.themeDir,
       enabled: parsed.enabled !== false
     };
   } catch {
-    return { themeDir: '', enabled: true };
+    return fallbackTheme;
   }
 }
 
@@ -883,6 +966,7 @@ function getEarlyBootstrapScript(useCustomShell, themeState = null) {
       if (!window.__UIT_BRAND__)             { window.__UIT_BRAND__ = ${JSON.stringify(BRAND_WHITE_BASE64)}; }
       if (!window.__UIT_TITLEBAR_HTML__)     { window.__UIT_TITLEBAR_HTML__ = ${JSON.stringify(ASSETS.titlebarHtml)}; }
       if (!window.__UIT_BOOT_CURTAIN_HTML__) { window.__UIT_BOOT_CURTAIN_HTML__ = ${JSON.stringify(ASSETS.bootCurtainHtml)}; }
+      if (!window.__UIT_DEFAULT_SETTINGS__)  { window.__UIT_DEFAULT_SETTINGS__ = ${JSON.stringify(DEFAULT_SETTINGS)}; }
       if (${JSON.stringify(Boolean(themeState))}) {
         window.__UIT_THEME_STATE__ = ${JSON.stringify(themeState)};
       }
@@ -907,7 +991,15 @@ function getEarlyBootstrapScript(useCustomShell, themeState = null) {
           localStorage.removeItem('uit_custom_theme_path');
           localStorage.removeItem('uit_custom_theme_active');
 
-          const mode = localStorage.getItem('uit_theme_mode') || 'system';
+          const defaults = window.__UIT_DEFAULT_SETTINGS__?.appearance || {};
+          if (localStorage.getItem('uit_sidebar_hidden') === null && defaults.hideSidebar) {
+            localStorage.setItem('uit_sidebar_hidden', '1');
+          }
+
+          const defaultMode = ['light', 'dark', 'system'].includes(defaults.colorScheme)
+            ? defaults.colorScheme
+            : 'system';
+          const mode = localStorage.getItem('uit_theme_mode') || defaultMode;
           const effective = (mode === 'light' || mode === 'dark')
             ? mode
             : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -1190,6 +1282,7 @@ ipcMain.on('uit:get-bootstrap-data', (event, targetUrl) => {
     combinedCss: useCustomShell ? PORTAL_COMBINED_CSS : EXTERNAL_COMBINED_CSS,
     bootCurtainHtml: useCustomShell ? ASSETS.bootCurtainHtml : '',
     brandWhite: BRAND_WHITE_BASE64,
+    defaultSettings: DEFAULT_SETTINGS,
     themeState,
     earlyBootstrapScript: getEarlyBootstrapScript(useCustomShell, themeState)
   };
@@ -1274,26 +1367,6 @@ function getAppConfigPath() {
   return path.join(app.getPath('userData'), 'uit-app-config.json');
 }
 
-function readAppConfig() {
-  const defaults = {
-    openAtLogin: false,
-    minimizeToTray: false,
-    hardwareAcceleration: false
-  };
-  try {
-    const cfgPath = getAppConfigPath();
-    if (!fs.existsSync(cfgPath)) return defaults;
-    const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-    return {
-      openAtLogin: Boolean(parsed?.openAtLogin),
-      minimizeToTray: Boolean(parsed?.minimizeToTray),
-      hardwareAcceleration: Boolean(parsed?.hardwareAcceleration)
-    };
-  } catch {
-    return defaults;
-  }
-}
-
 function writeAppConfig(nextConfig) {
   try {
     const cfgPath = getAppConfigPath();
@@ -1304,10 +1377,40 @@ function writeAppConfig(nextConfig) {
   }
 }
 
+function readAppConfig() {
+  const defaults = {
+    openAtLogin: Boolean(DEFAULT_SETTINGS.system.openAtLogin),
+    minimizeToTray: Boolean(DEFAULT_SETTINGS.system.minimizeToTray),
+    hardwareAcceleration: Boolean(DEFAULT_SETTINGS.system.hardwareAcceleration)
+  };
+  try {
+    const cfgPath = getAppConfigPath();
+    if (!fs.existsSync(cfgPath)) {
+      writeAppConfig(defaults);
+      if (defaults.openAtLogin) {
+        app.setLoginItemSettings({ openAtLogin: true });
+      }
+      return defaults;
+    }
+    const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+    return {
+      openAtLogin: typeof parsed?.openAtLogin === 'boolean' ? parsed.openAtLogin : defaults.openAtLogin,
+      minimizeToTray: typeof parsed?.minimizeToTray === 'boolean' ? parsed.minimizeToTray : defaults.minimizeToTray,
+      hardwareAcceleration: typeof parsed?.hardwareAcceleration === 'boolean'
+        ? parsed.hardwareAcceleration
+        : defaults.hardwareAcceleration
+    };
+  } catch {
+    return defaults;
+  }
+}
+
 let appConfig = readAppConfig();
 
 let appTray = null;
 let isAppQuitting = false;
+let hasShownTrayNotification = false;
+let isContentProtectionEnabled = Boolean(DEFAULT_SETTINGS.privacy.contentProtection);
 
 function restoreMainWindow() {
   if (!primaryMainWindow || primaryMainWindow.isDestroyed()) return;
@@ -1319,6 +1422,23 @@ function restoreMainWindow() {
   }
   primaryMainWindow.focus();
 }
+
+function notifyMinimizedToTray(tray) {
+  const title = 'UIT Portal Wrapper';
+  const body = 'Ứng dụng đã được thu nhỏ vào khay hệ thống. Nhấp vào biểu tượng để mở lại.';
+  if (process.platform === 'win32' && tray && !tray.isDestroyed() && typeof tray.displayBalloon === 'function') {
+    tray.displayBalloon({
+      iconType: 'info',
+      title,
+      content: body
+    });
+    return;
+  }
+  if (Notification.isSupported()) {
+    new Notification({ title, body }).show();
+  }
+}
+
 function ensureAppTray() {
   if (appTray && !appTray.isDestroyed()) return appTray;
   const iconPath =
@@ -1344,8 +1464,19 @@ function ensureAppTray() {
     }
   ]);
   appTray.setContextMenu(contextMenu);
+  appTray.on('click', restoreMainWindow);
   appTray.on('double-click', restoreMainWindow);
+  appTray.on('balloon-click', restoreMainWindow);
   return appTray;
+}
+
+function applyContentProtectionToAllWindows(enabled) {
+  isContentProtectionEnabled = Boolean(enabled);
+  BrowserWindow.getAllWindows().forEach((win) => {
+    if (!win.isDestroyed()) {
+      win.setContentProtection(isContentProtectionEnabled);
+    }
+  });
 }
 
 app.on('before-quit', () => {
@@ -1357,12 +1488,13 @@ app.on('before-quit', () => {
 });
 
 ipcMain.handle('uit-config:set-content-protection', (event, enabled) => {
-  const win = BrowserWindow.fromWebContents(event.sender);
-  if (win && !win.isDestroyed()) {
-    win.setContentProtection(Boolean(enabled));
+  if (!isAuthorizedMainSender(event)) {
+    return { enabled: isContentProtectionEnabled };
   }
-  return { enabled: Boolean(enabled) };
+  applyContentProtectionToAllWindows(enabled);
+  return { enabled: isContentProtectionEnabled };
 });
+
 ipcMain.handle('uit-config:get-state', async (event) => {
   if (!isAuthorizedMainSender(event)) return null;
   const loginSettings = app.getLoginItemSettings();
@@ -1416,6 +1548,40 @@ ipcMain.handle('uit-config:relaunch', (event) => {
   app.exit(0);
 });
 
+ipcMain.handle('uit-config:reset-defaults', (event) => {
+  if (!isAuthorizedMainSender(event)) return null;
+
+  DEFAULT_SETTINGS = readDefaultSettings();
+
+  appConfig = {
+    openAtLogin: Boolean(DEFAULT_SETTINGS.system.openAtLogin),
+    minimizeToTray: Boolean(DEFAULT_SETTINGS.system.minimizeToTray),
+    hardwareAcceleration: Boolean(DEFAULT_SETTINGS.system.hardwareAcceleration)
+  };
+  writeAppConfig(appConfig);
+  app.setLoginItemSettings({ openAtLogin: appConfig.openAtLogin });
+
+  if (!appConfig.minimizeToTray && appTray && !appTray.isDestroyed()) {
+    appTray.destroy();
+    appTray = null;
+  }
+
+  writePersistedThemeConfig({
+    themeDir: resolveDefaultThemeDir(DEFAULT_SETTINGS.appearance.themePack.themeDir),
+    enabled: Boolean(DEFAULT_SETTINGS.appearance.themePack.enabled)
+  });
+  const themeState = loadActiveThemeState(true);
+
+  applyContentProtectionToAllWindows(DEFAULT_SETTINGS.privacy.contentProtection);
+
+  return {
+    ok: true,
+    defaultSettings: DEFAULT_SETTINGS,
+    appConfig,
+    themeState
+  };
+});
+
 function allowCustomThemeProtocolInCsp(policy) {
   if (!policy || typeof policy !== 'string') return policy;
   let updated = policy
@@ -1459,6 +1625,7 @@ function injectCustomUI(webContents) {
         if (!window.__UIT_TITLEBAR_HTML__)     { window.__UIT_TITLEBAR_HTML__ = ${JSON.stringify(ASSETS.titlebarHtml)}; }
         if (!window.__UIT_CONFIG_MODAL_HTML__) { window.__UIT_CONFIG_MODAL_HTML__ = ${JSON.stringify(ASSETS.configModalHtml)}; }
         if (!window.__UIT_BRAND__)             { window.__UIT_BRAND__ = ${JSON.stringify(BRAND_WHITE_BASE64)}; }
+        window.__UIT_DEFAULT_SETTINGS__ = ${JSON.stringify(DEFAULT_SETTINGS)};
         if (window.__updateCustomRouteState) {
           window.__updateCustomRouteState();
         } else {
@@ -1498,6 +1665,7 @@ function injectCustomUI(webContents) {
       if (!window.__UIT_APP_VERSION__)       { window.__UIT_APP_VERSION__ = ${JSON.stringify(appVersion)}; }
       if (!window.__UIT_SEARCH_ITEMS__)      { window.__UIT_SEARCH_ITEMS__ = ${JSON.stringify(ASSETS.searchItems)}; }
       if (!window.__UIT_GRADE_LOOTBOX_HTML__) { window.__UIT_GRADE_LOOTBOX_HTML__ = ${JSON.stringify(ASSETS.gradeLootboxHtml)}; }
+      window.__UIT_DEFAULT_SETTINGS__ = ${JSON.stringify(DEFAULT_SETTINGS)};
       window.__UIT_WEB_SHORTCUTS__ = ${JSON.stringify(webShortcuts)};
       window.__UIT_THEME_STATE__ = ${JSON.stringify(themeState)};
       ${getEarlyBootstrapScript(true, themeState)}
@@ -1597,6 +1765,7 @@ function createWindow() {
     },
     frame: true
   });
+  mainWindow.setContentProtection(isContentProtectionEnabled);
   mainWindow.webContents.on('before-input-event', (_event, input) => {
     if (
       input.type === 'keyDown' &&
@@ -1614,13 +1783,18 @@ function createWindow() {
   mainWindow.on('close', (event) => {
     if (!isAppQuitting && appConfig.minimizeToTray) {
       event.preventDefault();
-      ensureAppTray();
+      const tray = ensureAppTray();
       mainWindow.hide();
+      if (!hasShownTrayNotification) {
+        hasShownTrayNotification = true;
+        notifyMinimizedToTray(tray);
+      }
     }
   });
 
   mainWindow.webContents.on('did-create-window', (childWindow) => {
     childWindow.setMenuBarVisibility(false);
+    childWindow.setContentProtection(isContentProtectionEnabled);
   });
 
   mainWindow.webContents.on('console-message', (event, level, message) => {
@@ -1679,6 +1853,7 @@ function createWindow() {
   const openUrlInNativePopup = (targetUrl) => {
     const popup = new BrowserWindow(getNativePopupWindowOptions(mainWindow));
     popup.setMenuBarVisibility(false);
+    popup.setContentProtection(isContentProtectionEnabled);
     popup.loadURL(String(targetUrl)).catch(() => {});
   };
 
@@ -1746,8 +1921,19 @@ app.commandLine.appendSwitch('enable-low-end-device-mode');
 app.commandLine.appendSwitch('force-color-profile', 'srgb');
 app.commandLine.appendSwitch('disable-direct-composition');
 
+app.on('browser-window-created', (_event, win) => {
+  if (!win.isDestroyed()) {
+    win.setContentProtection(isContentProtectionEnabled);
+  }
+});
+
 app.on('web-contents-created', (_, contents) => {
   if (contents.getType() !== 'webview') return;
+
+  contents.on('did-create-window', (childWindow) => {
+    childWindow.setMenuBarVisibility(false);
+    childWindow.setContentProtection(isContentProtectionEnabled);
+  });
 
   const redirectWebviewToMainShell = (targetUrl) => {
     if (!isCustomShellUrl(targetUrl)) return false;

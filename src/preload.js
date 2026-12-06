@@ -8,6 +8,7 @@ const { ipcRenderer, contextBridge } = require('electron');
     getState:     () => ipcRenderer.invoke('uit-config:get-state'),
     update:       (patch) => ipcRenderer.invoke('uit-config:update', patch),
     clearCache:   () => ipcRenderer.invoke('uit-config:clear-cache'),
+    resetDefaults: () => ipcRenderer.invoke('uit-config:reset-defaults'),
     relaunch:     () => ipcRenderer.invoke('uit-config:relaunch'),
     getCaptureState: () => ipcRenderer.invoke('uit-config:get-capture-state'),
     onCaptureStateChange: (callback) => {

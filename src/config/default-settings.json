@@ -1,0 +1,24 @@
+{
+  "system": {
+    "openAtLogin": false,
+    "minimizeToTray": false,
+    "hardwareAcceleration": false
+  },
+  "appearance": {
+    "colorScheme": "system",
+    "hideSidebar": false,
+    "themePack": {
+      "themeDir": "",
+      "enabled": true
+    }
+  },
+  "privacy": {
+    "semiAnon": false,
+    "anonLocked": false,
+    "maskStats": false,
+    "contentProtection": false
+  },
+  "experimental": {
+    "funLootbox": false
+  }
+}
