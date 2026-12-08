@@ -89,14 +89,10 @@ body.route-sinh-vien-tkb #main-content [role="tabpanel"][id$="-content-lich-tuan
 
 /* Two-Column Workspace Shell */
 .cd-tkb-shell {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  display: flex;
+  align-items: flex-start;
   gap: 24px;
-  align-items: start;
-}
-
-.cd-tkb-shell:has(> .cd-tkb-aside[hidden]) {
-  grid-template-columns: minmax(0, 1fr);
+  transition: gap 200ms ease;
 }
 
 #cd-tkb-view.is-dkhp-tab .cd-tkb-nav-group,
@@ -105,17 +101,26 @@ body.route-sinh-vien-tkb #main-content [role="tabpanel"][id$="-content-lich-tuan
   display: none !important;
 }
 
-@media (max-width: 1120px) {
-  .cd-tkb-shell {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .cd-tkb-main {
+  flex: 1 1 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  container-type: inline-size;
+  container-name: tkb-main;
+}
+
+@media (max-width: 1120px) {
+  .cd-tkb-shell {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cd-tkb-main {
+    flex: 0 0 auto;
+    width: 100%;
+  }
 }
 
 /* Top Workspace Toolbar */
@@ -390,6 +395,81 @@ body.route-sinh-vien-tkb #main-content [role="tabpanel"][id$="-content-lich-tuan
   background-color: var(--col-accent);
   border-color: var(--col-accent);
   color: var(--col-pri-bg);
+}
+
+/* Topbar responsiveness follows the main column width (which changes with the aside). */
+@container tkb-main (max-width: 760px) {
+  .cd-tkb-topbar-row {
+    align-items: flex-start;
+  }
+
+  .cd-tkb-topbar-left {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  .cd-tkb-actions {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+
+  .cd-tkb-topbar-subrow {
+    align-items: flex-start;
+  }
+
+  .cd-tkb-topbar-subleft,
+  .cd-tkb-topbar-subright {
+    flex: 1 1 100%;
+  }
+
+  .cd-tkb-topbar-subright {
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+}
+
+@container tkb-main (max-width: 560px) {
+  #cd-tkb-month-title {
+    font-size: 1.28rem;
+  }
+
+  .cd-tkb-action-btn span {
+    display: none;
+  }
+
+  .cd-tkb-action-btn {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .cd-tkb-filter-group {
+    flex: 1 1 100%;
+  }
+
+  .cd-tkb-select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .cd-tkb-week-range {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .cd-tkb-topbar-subright {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cd-tkb-view-tabs {
+    width: 100%;
+  }
+
+  .cd-tkb-tab-btn {
+    flex: 1 1 0;
+    justify-content: center;
+  }
 }
 
 /* Grid Secondary Toolbar */
@@ -875,11 +955,14 @@ body.route-sinh-vien-tkb #main-content [role="tabpanel"][id$="-content-lich-tuan
   inset: 0;
   z-index: 9;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 14px;
   padding: 20px;
   border-radius: 12px;
   pointer-events: auto;
+  text-align: center;
   background-color: color-mix(in srgb, var(--col-pri-bg) 72%, transparent);
   backdrop-filter: blur(2px);
 }
@@ -888,85 +971,98 @@ body.route-sinh-vien-tkb #main-content [role="tabpanel"][id$="-content-lich-tuan
   display: none !important;
 }
 
-.cd-tkb-grid-overlay-card {
-  max-width: 380px;
-  padding: 20px 24px;
-  border-radius: 12px;
-  border: 1px solid var(--col-out-box);
-  background-color: var(--col-pri-box);
-  box-shadow: var(--shadow-dropdown, 0 10px 28px rgba(0, 0, 0, 0.25));
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
+.cd-tkb-grid-overlay-spinner {
+  display: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--col-hi-text, #64748b) 18%, transparent);
+  border-top-color: var(--col-accent, #2563eb);
+  animation: cd-tkb-grid-spin 0.75s linear infinite;
+}
+
+.cd-tkb-grid-overlay.is-loading .cd-tkb-grid-overlay-spinner {
+  display: block;
+}
+
+@keyframes cd-tkb-grid-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .cd-tkb-grid-overlay-title {
   margin: 0;
-  font-size: 0.98rem;
-  font-weight: 700;
-  color: var(--col-head-text);
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--col-sec-text);
+  letter-spacing: 0.01em;
 }
 
 .cd-tkb-grid-overlay-desc {
   margin: 0;
-  font-size: 0.85rem;
+  max-width: 360px;
+  font-size: 0.84rem;
   color: var(--col-sec-text);
   line-height: 1.45;
 }
 
+.cd-tkb-grid-overlay-desc[hidden] {
+  display: none !important;
+}
+
 /* Right Sidebar Panel */
 .cd-tkb-aside {
+  flex: 0 0 300px;
+  width: 300px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  min-width: 0;
+  transition: flex-basis 200ms ease, width 200ms ease, opacity 180ms ease, transform 200ms ease;
 }
 
-.cd-tkb-aside.is-sliding-out {
-  animation: cd-tkb-aside-slide-out 180ms ease forwards;
+.cd-tkb-shell.is-aside-collapsed {
+  gap: 0;
+}
+
+.cd-tkb-shell.is-aside-collapsed > .cd-tkb-aside {
+  flex-basis: 0;
+  width: 0;
+  opacity: 0;
+  transform: translateX(20px);
   pointer-events: none;
+  overflow: hidden;
 }
 
-.cd-tkb-aside.is-sliding-in {
-  animation: cd-tkb-aside-slide-in 200ms ease;
-}
-
-@keyframes cd-tkb-aside-slide-out {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(20px);
-  }
-}
-
-@keyframes cd-tkb-aside-slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+.cd-tkb-shell.is-aside-collapsed > .cd-tkb-aside > * {
+  min-width: 300px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cd-tkb-aside.is-sliding-out,
-  .cd-tkb-aside.is-sliding-in {
-    animation: none;
+  .cd-tkb-shell,
+  .cd-tkb-aside {
+    transition: none;
   }
 }
 
 @media (max-width: 1120px) {
   .cd-tkb-aside {
+    width: 100%;
+    flex: 0 0 auto;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    align-items: start;
+    /* Keep both cards the same height when they share a row. */
+    align-items: stretch;
+  }
+
+  .cd-tkb-shell.is-aside-collapsed > .cd-tkb-aside {
+    width: 100%;
+    flex-basis: auto;
+  }
+
+  .cd-tkb-shell.is-aside-collapsed > .cd-tkb-aside > * {
+    min-width: 0;
   }
 }
 
@@ -1387,10 +1483,7 @@ body.route-sinh-vien-tkb #main-content [role="tabpanel"][id$="-content-lich-tuan
 /* Detail & Guide Modals */
 .cd-tkb-modal-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  transform: translate(0, 36px);
+  inset: 0;
   z-index: 10005;
   background-color: rgba(0, 0, 0, 0.52);
   backdrop-filter: blur(3px);

@@ -134,10 +134,9 @@
               </div>
               <div id="cd-tkb-day-columns" class="cd-tkb-day-columns"></div>
               <div id="cd-tkb-grid-overlay" class="cd-tkb-grid-overlay" hidden>
-                <div class="cd-tkb-grid-overlay-card">
-                  <p id="cd-tkb-grid-overlay-title" class="cd-tkb-grid-overlay-title"></p>
-                  <p id="cd-tkb-grid-overlay-desc" class="cd-tkb-grid-overlay-desc"></p>
-                </div>
+                <span class="cd-tkb-grid-overlay-spinner" aria-hidden="true"></span>
+                <p id="cd-tkb-grid-overlay-title" class="cd-tkb-grid-overlay-title"></p>
+                <p id="cd-tkb-grid-overlay-desc" class="cd-tkb-grid-overlay-desc" hidden></p>
               </div>
             </div>
           </div>
@@ -221,8 +220,10 @@
 </div>
 
 <!-- Class Detail Modal -->
-<div id="cd-tkb-detail-modal" class="cd-tkb-modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="cd-tkb-detail-title">
-  <div class="cd-tkb-modal-card">
+<!-- Dialog semantics belong on the card: shell.css caps [role="dialog"] heights,
+     which would shrink the full-screen backdrop if applied to the overlay. -->
+<div id="cd-tkb-detail-modal" class="cd-tkb-modal-overlay" hidden>
+  <div class="cd-tkb-modal-card" role="dialog" aria-modal="true" aria-labelledby="cd-tkb-detail-title">
     <div class="cd-tkb-modal-head">
       <div class="cd-tkb-modal-head-badges" id="cd-tkb-detail-badges"></div>
       <button type="button" id="cd-tkb-detail-close" class="cd-tkb-modal-close" aria-label="Đóng chi tiết">
@@ -240,8 +241,8 @@
 </div>
 
 <!-- Reading Guide Modal -->
-<div id="cd-tkb-guide-modal" class="cd-tkb-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cd-tkb-guide-modal-title" hidden>
-  <div class="cd-tkb-modal-card cd-tkb-modal-card-wide">
+<div id="cd-tkb-guide-modal" class="cd-tkb-modal-overlay" hidden>
+  <div class="cd-tkb-modal-card cd-tkb-modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="cd-tkb-guide-modal-title">
     <div class="cd-tkb-modal-head">
       <h2 id="cd-tkb-guide-modal-title" class="cd-tkb-modal-title">Cách đọc thời khóa biểu</h2>
       <button type="button" id="cd-tkb-guide-close" class="cd-tkb-modal-close" aria-label="Đóng">

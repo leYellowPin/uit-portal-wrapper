@@ -1213,11 +1213,12 @@
 
   // DOM Renderers
   const ASIDE_SLIDE_MS = window.matchMedia
-    ? (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180)
-    : 180;
+    ? (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200)
+    : 200;
 
   const updateAsideVisibility = (asideEl, isWeek) => {
     if (!asideEl) return;
+    const shellEl = asideEl.parentElement;
 
     if (asideElRef !== asideEl) {
       asideElRef = asideEl;
@@ -1225,14 +1226,18 @@
     }
 
     if (asideVisibleState === isWeek) {
-      if (isWeek && (asideEl.hidden || asideEl.style.display === 'none')) {
-        asideEl.classList.remove('is-sliding-out');
-        asideEl.hidden = false;
-        asideEl.style.display = '';
-      } else if (!isWeek && !asideEl.hidden && !asideHideTimer) {
-        asideEl.classList.remove('is-sliding-out', 'is-sliding-in');
-        asideEl.hidden = true;
-        asideEl.style.display = 'none';
+      if (isWeek) {
+        if (asideEl.hidden || asideEl.style.display === 'none') {
+          asideEl.hidden = false;
+          asideEl.style.display = '';
+        }
+        shellEl?.classList.remove('is-aside-collapsed');
+      } else {
+        shellEl?.classList.add('is-aside-collapsed');
+        if (!asideHideTimer) {
+          asideEl.hidden = true;
+          asideEl.style.display = 'none';
+        }
       }
       return;
     }
@@ -1245,37 +1250,36 @@
       asideHideTimer = null;
     }
 
-    if (isWeek) {
-      asideEl.classList.remove('is-sliding-out');
-      asideEl.hidden = false;
-      asideEl.style.display = '';
-      if (wasVisible === false) {
-        asideEl.classList.remove('is-sliding-in');
-        void asideEl.offsetWidth;
-        asideEl.classList.add('is-sliding-in');
+    if (!isWeek) {
+      if (wasVisible === null || ASIDE_SLIDE_MS === 0 || !shellEl) {
+        shellEl?.classList.add('is-aside-collapsed');
+        asideEl.hidden = true;
+        asideEl.style.display = 'none';
+        return;
       }
+
+      shellEl.classList.add('is-aside-collapsed');
+      asideHideTimer = window.setTimeout(() => {
+        asideHideTimer = null;
+        if (asideVisibleState !== false || !asideEl.isConnected) return;
+        asideEl.hidden = true;
+        asideEl.style.display = 'none';
+      }, ASIDE_SLIDE_MS);
       return;
     }
 
-    asideEl.classList.remove('is-sliding-in');
     asideEl.hidden = false;
     asideEl.style.display = '';
 
-    if (wasVisible === null || ASIDE_SLIDE_MS === 0) {
-      asideEl.classList.remove('is-sliding-out');
-      asideEl.hidden = true;
-      asideEl.style.display = 'none';
+    if (wasVisible === null || ASIDE_SLIDE_MS === 0 || !shellEl) {
+      shellEl?.classList.remove('is-aside-collapsed');
       return;
     }
 
-    asideEl.classList.add('is-sliding-out');
-    asideHideTimer = window.setTimeout(() => {
-      asideHideTimer = null;
-      if (asideVisibleState !== false || !asideEl.isConnected) return;
-      asideEl.classList.remove('is-sliding-out');
-      asideEl.hidden = true;
-      asideEl.style.display = 'none';
-    }, ASIDE_SLIDE_MS);
+    // Start from the collapsed layout, then let CSS animate the expansion.
+    shellEl.classList.add('is-aside-collapsed');
+    void asideEl.offsetWidth;
+    shellEl.classList.remove('is-aside-collapsed');
   };
 
   const renderToolbar = () => {
@@ -1583,14 +1587,23 @@
 
     // Overlay (loading / error only; empty weeks render the grid directly)
     if (overlayEl) {
-      if (isWeekLoading && !activeWeekPayload) {
+      const showLoading = isWeekLoading && !activeWeekPayload;
+      overlayEl.classList.toggle('is-loading', showLoading);
+
+      if (showLoading) {
         overlayEl.hidden = false;
         if (overlayTitleEl) overlayTitleEl.textContent = 'Đang tải thời khóa biểu...';
-        if (overlayDescEl) overlayDescEl.textContent = 'Vui lòng chờ trong giây lát để lấy dữ liệu lịch học từ cổng sinh viên.';
+        if (overlayDescEl) {
+          overlayDescEl.hidden = true;
+          overlayDescEl.textContent = '';
+        }
       } else if (weekLoadError) {
         overlayEl.hidden = false;
         if (overlayTitleEl) overlayTitleEl.textContent = 'Không thể tải lịch tuần';
-        if (overlayDescEl) overlayDescEl.textContent = weekLoadError;
+        if (overlayDescEl) {
+          overlayDescEl.hidden = false;
+          overlayDescEl.textContent = weekLoadError;
+        }
       } else {
         overlayEl.hidden = true;
       }
