@@ -225,7 +225,7 @@
 
   // Subject color palette (config: config/subject-colors.json)
   const DEFAULT_PALETTE_SIZE = 6;
-  const MAX_MINI_CAL_DOTS = 5;
+  const MAX_MINI_CAL_DOTS = 6;
 
   const SUBJECT_COLOR_SOURCE = (() => {
     const raw = window.__UIT_SUBJECT_COLORS__;
@@ -402,6 +402,9 @@
   let subjectPaletteMap = new Map();
   let renderSeq = 0;
   let statusTickerId = null;
+  let asideVisibleState = null;
+  let asideElRef = null;
+  let asideHideTimer = null;
 
   const getSemesterKey = (sem = activeSemester) =>
     `${sem?.hocKy || '1'}|${sem?.namHoc || ''}|${sem?.yearId || ''}`;
@@ -1100,23 +1103,26 @@
     return { status: 'completed', label: 'Đã học' };
   };
 
-  // Project expected dots onto mini calendar dates (one dot per distinct subject)
+  // Project expected dots onto mini calendar dates (one dot per class / lesson variant)
   const getDotsForDate = (dateYmd, dkhpMap = null) => {
     const weekStart = getWeekStartYmd(parseLocalYmd(dateYmd));
     const cachedWeek = weekCache.get(getWeekKey(activeSemester, weekStart));
     const classMap = dkhpMap || getDangKyByClassCode();
-    const subjects = new Map();
+    const lessons = new Map();
 
-    const addSubject = (key, name, startMin) => {
-      if (!key) return;
-      const existing = subjects.get(key);
+    const addLesson = ({ classCode, colorKey, name, startMin }) => {
+      const lessonKey = classCode || colorKey;
+      if (!lessonKey) return;
+      const existing = lessons.get(lessonKey);
       if (existing) {
         if (name && !existing.name) existing.name = name;
         if (Number.isFinite(startMin) && startMin < existing.startMin) existing.startMin = startMin;
         return;
       }
-      subjects.set(key, {
-        key,
+      lessons.set(lessonKey, {
+        key: lessonKey,
+        colorKey: colorKey || lessonKey,
+        classCode: classCode || '',
         name: name || '',
         startMin: Number.isFinite(startMin) ? startMin : Number.MAX_SAFE_INTEGER
       });
@@ -1143,16 +1149,17 @@
         const startInfo = TKB_PERIOD_TIMES[Number(tiet.tietBatDau)];
         const startMin = timeToMinutes(cleanText(tiet.gioBatDau) || startInfo?.start || '');
 
-        addSubject(
-          resolveSubjectColorKey(tiet.maLop, tiet.maMonHoc, classMap),
-          cleanText(tiet.tenMonHoc || dkhpRow?.subjectName || ''),
+        addLesson({
+          classCode,
+          colorKey: resolveSubjectColorKey(tiet.maLop, tiet.maMonHoc, classMap),
+          name: cleanText(tiet.tenMonHoc || dkhpRow?.subjectName || ''),
           startMin
-        );
+        });
       });
 
-      return Array.from(subjects.values())
+      return Array.from(lessons.values())
         .sort((a, b) => (a.startMin - b.startMin) || a.key.localeCompare(b.key))
-        .map((entry) => ({ ...entry, palIdx: getPaletteIndexForKey(entry.key) }));
+        .map((entry) => ({ ...entry, palIdx: getPaletteIndexForKey(entry.colorKey) }));
     }
 
     // Fallback projection from activeDangKyRows for unfetched weeks
@@ -1190,20 +1197,87 @@
           if (slotMin !== null && slotMin < startMin) startMin = slotMin;
         });
 
-        addSubject(
-          resolveSubjectColorKey(row.code, row.subjectCode, classMap),
-          row.subjectName,
+        addLesson({
+          classCode: cleanCode(row.code || ''),
+          colorKey: resolveSubjectColorKey(row.code, row.subjectCode, classMap),
+          name: row.subjectName,
           startMin
-        );
+        });
       });
     }
 
-    return Array.from(subjects.values())
+    return Array.from(lessons.values())
       .sort((a, b) => (a.startMin - b.startMin) || a.key.localeCompare(b.key))
-      .map((entry) => ({ ...entry, palIdx: getPaletteIndexForKey(entry.key) }));
+      .map((entry) => ({ ...entry, palIdx: getPaletteIndexForKey(entry.colorKey) }));
   };
 
   // DOM Renderers
+  const ASIDE_SLIDE_MS = window.matchMedia
+    ? (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180)
+    : 180;
+
+  const updateAsideVisibility = (asideEl, isWeek) => {
+    if (!asideEl) return;
+
+    if (asideElRef !== asideEl) {
+      asideElRef = asideEl;
+      asideVisibleState = null;
+    }
+
+    if (asideVisibleState === isWeek) {
+      if (isWeek && (asideEl.hidden || asideEl.style.display === 'none')) {
+        asideEl.classList.remove('is-sliding-out');
+        asideEl.hidden = false;
+        asideEl.style.display = '';
+      } else if (!isWeek && !asideEl.hidden && !asideHideTimer) {
+        asideEl.classList.remove('is-sliding-out', 'is-sliding-in');
+        asideEl.hidden = true;
+        asideEl.style.display = 'none';
+      }
+      return;
+    }
+
+    const wasVisible = asideVisibleState;
+    asideVisibleState = isWeek;
+
+    if (asideHideTimer) {
+      clearTimeout(asideHideTimer);
+      asideHideTimer = null;
+    }
+
+    if (isWeek) {
+      asideEl.classList.remove('is-sliding-out');
+      asideEl.hidden = false;
+      asideEl.style.display = '';
+      if (wasVisible === false) {
+        asideEl.classList.remove('is-sliding-in');
+        void asideEl.offsetWidth;
+        asideEl.classList.add('is-sliding-in');
+      }
+      return;
+    }
+
+    asideEl.classList.remove('is-sliding-in');
+    asideEl.hidden = false;
+    asideEl.style.display = '';
+
+    if (wasVisible === null || ASIDE_SLIDE_MS === 0) {
+      asideEl.classList.remove('is-sliding-out');
+      asideEl.hidden = true;
+      asideEl.style.display = 'none';
+      return;
+    }
+
+    asideEl.classList.add('is-sliding-out');
+    asideHideTimer = window.setTimeout(() => {
+      asideHideTimer = null;
+      if (asideVisibleState !== false || !asideEl.isConnected) return;
+      asideEl.classList.remove('is-sliding-out');
+      asideEl.hidden = true;
+      asideEl.style.display = 'none';
+    }, ASIDE_SLIDE_MS);
+  };
+
   const renderToolbar = () => {
     const viewEl = document.getElementById('cd-tkb-view');
     const monthTitleEl = document.getElementById('cd-tkb-month-title');
@@ -1239,10 +1313,7 @@
       navGroupEl.hidden = !isWeek;
       navGroupEl.style.display = isWeek ? '' : 'none';
     }
-    if (asideEl) {
-      asideEl.hidden = !isWeek;
-      asideEl.style.display = isWeek ? '' : 'none';
-    }
+    updateAsideVisibility(asideEl, isWeek);
 
     if (hkSelect && activeSemester?.hocKy) {
       hkSelect.value = String(activeSemester.hocKy);
@@ -1572,17 +1643,20 @@
 
       const dotsWrap = document.createElement('span');
       dotsWrap.className = 'cd-tkb-mini-dots';
-      const daySubjects = getDotsForDate(ymd, dkhpMap);
-      daySubjects.slice(0, MAX_MINI_CAL_DOTS).forEach((entry) => {
+      const dayLessons = getDotsForDate(ymd, dkhpMap);
+      dayLessons.slice(0, MAX_MINI_CAL_DOTS).forEach((entry) => {
         const dot = document.createElement('span');
         dot.className = 'cd-tkb-mini-dot';
         dot.dataset.pal = String(entry.palIdx);
-        if (entry.name) dot.title = entry.name;
+        const label = [entry.classCode, entry.name].filter(Boolean).join(' · ');
+        if (label) dot.title = label;
         dotsWrap.appendChild(dot);
       });
-      if (daySubjects.length > 0) {
-        const names = Array.from(new Set(daySubjects.map((entry) => entry.name).filter(Boolean)));
-        if (names.length > 0) btn.title = names.join(' · ');
+      if (dayLessons.length > 0) {
+        const labels = Array.from(new Set(
+          dayLessons.map((entry) => [entry.classCode, entry.name].filter(Boolean).join(' · ')).filter(Boolean)
+        ));
+        if (labels.length > 0) btn.title = labels.join('\n');
       }
       btn.appendChild(dotsWrap);
 
