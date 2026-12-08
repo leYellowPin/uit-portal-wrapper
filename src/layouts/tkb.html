@@ -1,0 +1,331 @@
+<div class="cd-tkb-shell">
+  <!-- Main Workspace Column -->
+  <div class="cd-tkb-main">
+    <!-- Top Workspace Toolbar -->
+    <header class="cd-tkb-topbar">
+      <div class="cd-tkb-topbar-row">
+        <div class="cd-tkb-topbar-left">
+          <div class="cd-tkb-title-group">
+            <h1 id="cd-tkb-month-title">Thời khóa biểu</h1>
+          </div>
+
+          <div class="cd-tkb-nav-group" role="group" aria-label="Điều hướng tuần">
+            <button type="button" id="cd-tkb-prev-week" class="cd-tkb-icon-btn" title="Tuần trước" aria-label="Tuần trước">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+            <button type="button" id="cd-tkb-today-btn" class="cd-tkb-pill-btn" title="Chuyển về tuần hiện tại">
+              Hôm nay
+            </button>
+            <button type="button" id="cd-tkb-next-week" class="cd-tkb-icon-btn" title="Tuần sau" aria-label="Tuần sau">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="cd-tkb-actions">
+          <button type="button" id="cd-tkb-syllabus-btn" class="cd-tkb-action-btn" title="Tải đề cương môn học">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 7v14" />
+              <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+            </svg>
+            <span>Đề cương</span>
+          </button>
+          <button type="button" id="cd-tkb-gcal-btn" class="cd-tkb-action-btn cd-tkb-action-primary" title="Đồng bộ Google Calendar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+            <span>Google Calendar</span>
+          </button>
+          <button type="button" id="cd-tkb-guide-btn" class="cd-tkb-icon-btn" title="Cách đọc thời khóa biểu" aria-label="Cách đọc thời khóa biểu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+              <path d="M12 17h.01" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="cd-tkb-topbar-subrow">
+        <div class="cd-tkb-topbar-subleft">
+          <div class="cd-tkb-filter-group" role="group" aria-label="Bộ lọc học kỳ và năm học">
+            <select id="cd-tkb-semester-select" class="cd-tkb-select" aria-label="Chọn học kỳ">
+              <option value="1">Học kỳ 1</option>
+              <option value="2">Học kỳ 2</option>
+              <option value="3">Học kỳ 3 (Hè)</option>
+            </select>
+            <select id="cd-tkb-year-select" class="cd-tkb-select" aria-label="Chọn năm học"></select>
+          </div>
+          <span id="cd-tkb-week-range" class="cd-tkb-week-range">Đang tải...</span>
+        </div>
+
+        <div class="cd-tkb-topbar-subright">
+          <div id="cd-tkb-grid-toolbar" class="cd-tkb-grid-toolbar">
+            <div id="cd-tkb-grid-status-chips" class="cd-tkb-grid-status-chips"></div>
+          </div>
+
+          <div class="cd-tkb-view-tabs" role="tablist" aria-label="Chế độ xem thời khóa biểu">
+            <button
+              type="button"
+              role="tab"
+              id="cd-tkb-tab-week"
+              class="cd-tkb-tab-btn is-active"
+              data-tab="lich-tuan"
+              aria-selected="true"
+              aria-controls="cd-tkb-panel-week"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+              <span>Lịch tuần</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="cd-tkb-tab-list"
+              class="cd-tkb-tab-btn"
+              data-tab="dang-ky"
+              aria-selected="false"
+              aria-controls="cd-tkb-panel-list"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18" />
+              </svg>
+              <span>Theo ĐKHP</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Tab 1: Weekly Calendar Grid -->
+    <section
+      id="cd-tkb-panel-week"
+      class="cd-tkb-panel"
+      role="tabpanel"
+      aria-labelledby="cd-tkb-tab-week"
+    >
+      <div class="cd-tkb-calendar-card">
+        <div class="cd-tkb-grid-scroll">
+          <div class="cd-tkb-grid-header">
+            <div class="cd-tkb-time-corner">
+              <span>Giờ</span>
+            </div>
+            <div id="cd-tkb-day-headers" class="cd-tkb-day-headers"></div>
+          </div>
+
+          <div id="cd-tkb-grid-body" class="cd-tkb-grid-body">
+            <div id="cd-tkb-time-axis" class="cd-tkb-time-axis" aria-hidden="true"></div>
+            <div id="cd-tkb-columns-wrap" class="cd-tkb-columns-wrap">
+              <div id="cd-tkb-hour-lines" class="cd-tkb-hour-lines" aria-hidden="true"></div>
+              <div id="cd-tkb-now-line" class="cd-tkb-now-line" hidden aria-hidden="true">
+                <span class="cd-tkb-now-dot"></span>
+                <span class="cd-tkb-now-badge"></span>
+              </div>
+              <div id="cd-tkb-day-columns" class="cd-tkb-day-columns"></div>
+              <div id="cd-tkb-grid-overlay" class="cd-tkb-grid-overlay" hidden>
+                <div class="cd-tkb-grid-overlay-card">
+                  <p id="cd-tkb-grid-overlay-title" class="cd-tkb-grid-overlay-title"></p>
+                  <p id="cd-tkb-grid-overlay-desc" class="cd-tkb-grid-overlay-desc"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Registered Subjects (Theo ĐKHP) -->
+    <section
+      id="cd-tkb-panel-list"
+      class="cd-tkb-panel"
+      role="tabpanel"
+      aria-labelledby="cd-tkb-tab-list"
+      hidden
+    >
+      <div class="cd-tkb-dkhp-card">
+        <div class="cd-tkb-dkhp-table-wrap">
+          <table class="cd-tkb-dkhp-table">
+            <thead>
+              <tr>
+                <th class="col-idx">STT</th>
+                <th>Lớp</th>
+                <th>Môn học</th>
+                <th>HTGD</th>
+                <th>Lịch học</th>
+                <th>Phòng học</th>
+                <th>Giảng viên</th>
+              </tr>
+            </thead>
+            <tbody id="cd-tkb-dkhp-tbody"></tbody>
+          </table>
+          <p id="cd-tkb-dkhp-empty" class="cd-tkb-dkhp-empty" hidden>
+            Không có dữ liệu lớp học phần cho học kỳ đã chọn.
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Right Sidebar Panel (Mini Calendar + Subject Filter List) -->
+  <aside class="cd-tkb-aside" aria-label="Lịch tháng và danh sách môn học">
+    <!-- Mini Monthly Calendar -->
+    <section class="cd-tkb-aside-card cd-tkb-mini-cal-card">
+      <div class="cd-tkb-aside-head">
+        <h2 id="cd-tkb-mini-month" class="cd-tkb-aside-title">Tháng --, ----</h2>
+        <div class="cd-tkb-mini-nav">
+          <button type="button" id="cd-tkb-mini-prev" class="cd-tkb-mini-nav-btn" title="Tháng trước" aria-label="Tháng trước">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
+          <button type="button" id="cd-tkb-mini-next" class="cd-tkb-mini-nav-btn" title="Tháng sau" aria-label="Tháng sau">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="cd-tkb-mini-weekdays" aria-hidden="true">
+        <span>T2</span>
+        <span>T3</span>
+        <span>T4</span>
+        <span>T5</span>
+        <span>T6</span>
+        <span class="is-weekend">T7</span>
+        <span class="is-weekend">CN</span>
+      </div>
+      <div id="cd-tkb-mini-grid" class="cd-tkb-mini-grid"></div>
+    </section>
+
+    <!-- Registered Subjects Quick Filter -->
+    <section class="cd-tkb-aside-card cd-tkb-subjects-card">
+      <div class="cd-tkb-aside-head">
+        <h2 class="cd-tkb-aside-title">Môn học kỳ này</h2>
+        <span id="cd-tkb-subjects-count" class="cd-tkb-count-pill">0 lớp</span>
+      </div>
+      <div id="cd-tkb-subjects-list" class="cd-tkb-subjects-list"></div>
+    </section>
+  </aside>
+</div>
+
+<!-- Class Detail Modal -->
+<div id="cd-tkb-detail-modal" class="cd-tkb-modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="cd-tkb-detail-title">
+  <div class="cd-tkb-modal-card">
+    <div class="cd-tkb-modal-head">
+      <div class="cd-tkb-modal-head-badges" id="cd-tkb-detail-badges"></div>
+      <button type="button" id="cd-tkb-detail-close" class="cd-tkb-modal-close" aria-label="Đóng chi tiết">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <h3 id="cd-tkb-detail-title" class="cd-tkb-modal-title"></h3>
+    <p id="cd-tkb-detail-code" class="cd-tkb-modal-sub"></p>
+    <div id="cd-tkb-detail-rows" class="cd-tkb-modal-rows"></div>
+    <div id="cd-tkb-detail-footer" class="cd-tkb-modal-footer"></div>
+  </div>
+</div>
+
+<!-- Reading Guide Modal -->
+<div id="cd-tkb-guide-modal" class="cd-tkb-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cd-tkb-guide-modal-title" hidden>
+  <div class="cd-tkb-modal-card cd-tkb-modal-card-wide">
+    <div class="cd-tkb-modal-head">
+      <h2 id="cd-tkb-guide-modal-title" class="cd-tkb-modal-title">Cách đọc thời khóa biểu</h2>
+      <button type="button" id="cd-tkb-guide-close" class="cd-tkb-modal-close" aria-label="Đóng">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div id="cd-tkb-guide-modal-body" class="cd-tkb-guide-modal-body">
+      <div class="cd-tkb-guide-content">
+        <div class="cd-tkb-guide-block">
+          <h4>Tiết học</h4>
+          <p><code>12–12</code> nghĩa là học từ tiết 12 đến tiết 12 (một tiết). Sáng: tiết 1–5 (07:30–11:30) · Chiều: tiết 6–10 (13:00–17:00) · Tối: tiết 12–15 (17:45–20:45). Tiết 11 là 17:00–17:45.</p>
+        </div>
+        <div class="cd-tkb-guide-block">
+          <h4>Hình thức giảng dạy (HTGD)</h4>
+          <ul class="cd-tkb-guide-grid">
+            <li><b>LT</b> — Lý thuyết</li>
+            <li><b>ĐA</b> — Đồ án môn học</li>
+            <li><b>HT1</b> — Thực hành hình thức 1</li>
+            <li><b>TTTN</b> — Thực tập tốt nghiệp</li>
+            <li><b>HT2</b> — Thực hành hình thức 2</li>
+            <li><b>KLTN</b> — Khóa luận tốt nghiệp</li>
+            <li><b>TG</b> — Lớp trợ giảng</li>
+            <li><b>CĐ</b> — Chuyên đề</li>
+            <li><b>NK</b> — Môn ngoại khóa (GDQP, GDTC)</li>
+            <li><b>BT</b> — Bài tập</li>
+          </ul>
+          <p class="cd-tkb-guide-note">Lớp <b>HT2, ĐA, KLTN, TTTN</b> không có lịch cố định nên cột lịch để dấu <code>—</code>; giảng viên sẽ hẹn lịch riêng.</p>
+        </div>
+        <div class="cd-tkb-guide-block">
+          <h4>Chu kỳ học</h4>
+          <p>Lớp có nhãn <b>Cách tuần</b> thì <b>hai tuần học một lần</b>, không phải tuần nào cũng học. Lớp không có nhãn là học hàng tuần.</p>
+        </div>
+        <div class="cd-tkb-guide-block">
+          <h4>Phòng học</h4>
+          <ul>
+            <li><b>A, B, C, E</b> — Tòa A / B / C / E. Số sau là tầng rồi số phòng: <code>B1.18</code> = tầng 1 phòng 18, <code>C111</code> = tầng 1 phòng 11.</li>
+            <li><b>GD1, GD2, GD3, GĐC</b> — Giảng đường</li>
+            <li><b>HTA, HTE</b> — Hội trường A / Hội trường E</li>
+            <li><b>ITC-A.202</b> — Tòa ITC, khu A, phòng 202</li>
+            <li><b>ONLINE</b> — Học trực tuyến</li>
+            <li>Sân bóng đá, Sân cầu lông, Sân Pickleball… — Sân bãi Giáo dục thể chất</li>
+          </ul>
+        </div>
+        <div class="cd-tkb-guide-block">
+          <h4>Ngôn ngữ giảng dạy</h4>
+          <p>Ghi ngay sau mã lớp: <code>- VN</code> tiếng Việt · <code>- EN</code> tiếng Anh · <code>- JP</code> tiếng Nhật.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Templates -->
+<template id="cd-tkb-day-header-template">
+  <button type="button" class="cd-tkb-day-pill">
+    <span class="cd-tkb-day-name"></span>
+    <span class="cd-tkb-day-num"></span>
+    <span class="cd-tkb-day-holiday" hidden></span>
+  </button>
+</template>
+
+<template id="cd-tkb-event-card-template">
+  <button type="button" class="cd-tkb-event-card">
+    <div class="cd-tkb-event-top">
+      <span class="cd-tkb-event-title"></span>
+    </div>
+    <div class="cd-tkb-event-time"></div>
+    <div class="cd-tkb-event-tags"></div>
+    <div class="cd-tkb-event-bottom">
+      <span class="cd-tkb-event-room"></span>
+    </div>
+  </button>
+</template>
+
+<template id="cd-tkb-subject-quick-template">
+  <button type="button" class="cd-tkb-subject-quick-item">
+    <span class="cd-tkb-subject-dot"></span>
+    <div class="cd-tkb-subject-quick-info">
+      <span class="cd-tkb-subject-quick-name"></span>
+      <span class="cd-tkb-subject-quick-meta"></span>
+    </div>
+    <span class="cd-tkb-subject-quick-badge"></span>
+  </button>
+</template>

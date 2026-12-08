@@ -668,12 +668,14 @@ iframe[src*="uma.uit.edu.vn"],
   pointer-events: none !important;
 }
 
-/* Toggle between custom /trang-chu view and native React subpages */
-body.is-trang-chu main#main-content {
+/* Toggle between custom views (/trang-chu, /sinh-vien/tkb) and native React subpages */
+body.is-trang-chu main#main-content,
+body.is-tkb main#main-content {
   display: none !important;
 }
 
-body:not(.is-trang-chu) #cd-trang-chu-view {
+body:not(.is-trang-chu) #cd-trang-chu-view,
+body:not(.is-tkb) #cd-tkb-view {
   display: none !important;
 }
 
@@ -966,23 +968,23 @@ body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titleba
 }
 
 /* Radix UI / shadcn Tabs */
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) [role="tablist"] {
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) [role="tablist"]:not(#cd-tkb-view):not(#cd-tkb-view *) {
   background-color: var(--col-sec-box) !important;
   border: 1px solid var(--col-out-box) !important;
 }
 
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) [role="tab"] {
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) [role="tab"]:not(#cd-tkb-view):not(#cd-tkb-view *) {
   color: var(--col-sec-text) !important;
   border: 1px solid transparent !important;
   box-sizing: border-box !important;
 }
 
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) [role="tab"]:hover {
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) [role="tab"]:not(#cd-tkb-view):not(#cd-tkb-view *):hover {
   color: var(--col-hi-text) !important;
 }
 
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) [role="tab"][data-state="active"],
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) [role="tab"][aria-selected="true"] {
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) [role="tab"]:not(#cd-tkb-view):not(#cd-tkb-view *)[data-state="active"],
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) [role="tab"]:not(#cd-tkb-view):not(#cd-tkb-view *)[aria-selected="true"] {
   background-color: var(--col-pri-box) !important;
   color: var(--col-accent) !important;
   border-color: var(--col-out-box) !important;
@@ -992,17 +994,17 @@ body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titleba
 body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) .text-foreground,
 body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) [class*="text-slate-900"],
 body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) [class*="text-gray-900"],
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) h1,
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) h2,
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) h3,
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) h4,
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) th {
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) h1:not(#cd-tkb-view *),
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) h2:not(#cd-tkb-view *),
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) h3:not(#cd-tkb-view *),
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) h4:not(#cd-tkb-view *),
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) th:not(#cd-tkb-view *) {
   color: var(--col-head-text) !important;
 }
 
 body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) .text-card-foreground,
 body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) .text-popover-foreground,
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) td {
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) td:not(#cd-tkb-view *) {
   color: var(--col-pri-text) !important;
 }
 
@@ -1053,9 +1055,9 @@ body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titleba
 /* Borders, Accent Stripes, Tables, and Form Controls */
 body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) [class*="border-"]:not([role="tab"]),
 body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) .divide-border > :not([hidden]) ~ :not([hidden]),
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) table,
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) th,
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) td {
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) table:not(#cd-tkb-view *),
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) th:not(#cd-tkb-view *),
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) td:not(#cd-tkb-view *) {
   border-color: var(--col-out-box) !important;
 }
 
@@ -1066,16 +1068,16 @@ body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titleba
   border-color: var(--col-accent) !important;
 }
 
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) thead,
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) thead tr,
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) tbody tr:hover {
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) thead:not(#cd-tkb-view *),
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) thead:not(#cd-tkb-view *) tr,
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) tbody:not(#cd-tkb-view *) tr:hover {
   background-color: var(--col-sec-box) !important;
 }
 
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) input,
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) select,
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) textarea,
-body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) button[role="combobox"] {
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) input:not(#cd-tkb-view *),
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) select:not(#cd-tkb-view *),
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) textarea:not(#cd-tkb-view *),
+body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) button[role="combobox"]:not(#cd-tkb-view *) {
   background-color: var(--col-sec-box) !important;
   color: var(--col-pri-text) !important;
   border-color: var(--col-out-box) !important;
@@ -1124,7 +1126,8 @@ body.with-custom-shell.route-sinh-vien-hoc-bong:not(.is-trang-chu) > div:not(#cd
 
 /* Route transition loader for uncached /sinh-vien/ho-so navigation */
 body.cd-route-loading main#main-content,
-body.cd-route-loading #cd-trang-chu-view {
+body.cd-route-loading #cd-trang-chu-view,
+body.cd-route-loading #cd-tkb-view {
   display: none !important;
 }
 
