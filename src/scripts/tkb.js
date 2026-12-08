@@ -209,15 +209,6 @@
     return Boolean(status && CANCELLED_STATUSES.has(status));
   };
 
-  const hashString = (str) => {
-    let h = 0;
-    const s = String(str || '');
-    for (let i = 0; i < s.length; i += 1) {
-      h = ((h << 5) - h + s.charCodeAt(i)) | 0;
-    }
-    return Math.abs(h);
-  };
-
   const extractSubjectBase = (code, subjectCode) => {
     const raw = cleanCode(code).toUpperCase();
     if (raw) {
@@ -231,6 +222,162 @@
     }
     return raw || 'DEFAULT';
   };
+
+  // Subject color palette (config: config/subject-colors.json)
+  const DEFAULT_PALETTE_SIZE = 6;
+  const MAX_MINI_CAL_DOTS = 5;
+
+  const SUBJECT_COLOR_SOURCE = (() => {
+    const raw = window.__UIT_SUBJECT_COLORS__;
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  })();
+
+  const normalizeHexColor = (value) => {
+    const raw = String(value || '').trim();
+    if (/^#[0-9a-f]{3}$/i.test(raw)) {
+      return `#${raw.slice(1).split('').map((ch) => ch + ch).join('')}`.toLowerCase();
+    }
+    return /^#[0-9a-f]{6}$/i.test(raw) ? raw.toLowerCase() : '';
+  };
+
+  const pickContrastTextColor = (hex) => {
+    const color = normalizeHexColor(hex);
+    if (!color) return '#ffffff';
+    const r = Number.parseInt(color.slice(1, 3), 16);
+    const g = Number.parseInt(color.slice(3, 5), 16);
+    const b = Number.parseInt(color.slice(5, 7), 16);
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance > 0.6 ? '#111111' : '#ffffff';
+  };
+
+  const normalizePaletteVariant = (rawVariant) => {
+    const variant = typeof rawVariant === 'string' ? { bg: rawVariant } : rawVariant;
+    if (!variant || typeof variant !== 'object') return null;
+    const bg = normalizeHexColor(variant.bg || variant.background || variant.base);
+    if (!bg) return null;
+    return {
+      bg,
+      border: normalizeHexColor(variant.border) || bg,
+      accent: normalizeHexColor(variant.accent || variant.dot || variant.highlight) || bg,
+      text: normalizeHexColor(variant.text || variant.foreground) || pickContrastTextColor(bg)
+    };
+  };
+
+  const normalizePaletteEntry = (rawEntry, idx) => {
+    if (!rawEntry) return null;
+    const raw = typeof rawEntry === 'string' ? { light: rawEntry, dark: rawEntry } : rawEntry;
+    if (!raw || typeof raw !== 'object') return null;
+    const light = normalizePaletteVariant(raw.light || raw.default || raw);
+    const dark = normalizePaletteVariant(raw.dark || raw.light || raw.default || raw);
+    if (!light && !dark) return null;
+    const id = cleanCode(raw.id || raw.name || `pal-${idx}`).toLowerCase() || `pal-${idx}`;
+    return { id, light: light || dark, dark: dark || light };
+  };
+
+  const buildConfiguredPalette = () => {
+    const entries = Array.isArray(SUBJECT_COLOR_SOURCE.palette) ? SUBJECT_COLOR_SOURCE.palette : [];
+    const palette = [];
+    entries.forEach((entry, idx) => {
+      const normalized = normalizePaletteEntry(entry, idx);
+      if (normalized) palette.push(normalized);
+    });
+    return palette;
+  };
+
+  const subjectPalette = buildConfiguredPalette();
+  const subjectPaletteIdIndex = new Map(subjectPalette.map((entry, idx) => [entry.id, idx]));
+  const getPaletteSignature = (entry) => [
+    entry.light.bg, entry.light.border, entry.light.accent, entry.light.text,
+    entry.dark.bg, entry.dark.border, entry.dark.accent, entry.dark.text
+  ].join('|');
+  const subjectPaletteSignatureIndex = new Map(subjectPalette.map((entry, idx) => [getPaletteSignature(entry), idx]));
+  const subjectColorOverrides = new Map();
+
+  const registerCustomPaletteEntry = (entry) => {
+    const signature = getPaletteSignature(entry);
+    if (subjectPaletteSignatureIndex.has(signature)) {
+      return subjectPaletteSignatureIndex.get(signature);
+    }
+    subjectPalette.push(entry);
+    const idx = subjectPalette.length - 1;
+    subjectPaletteIdIndex.set(entry.id, idx);
+    subjectPaletteSignatureIndex.set(signature, idx);
+    return idx;
+  };
+
+  const paletteIndexFromValue = (value) => {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      if (subjectPalette.length === 0) return Math.abs(Math.trunc(value)) % DEFAULT_PALETTE_SIZE;
+      return ((Math.trunc(value) % subjectPalette.length) + subjectPalette.length) % subjectPalette.length;
+    }
+
+    if (typeof value === 'string') {
+      const raw = value.trim();
+      if (!raw) return null;
+      if (/^\d+$/.test(raw)) return paletteIndexFromValue(Number.parseInt(raw, 10));
+      const byId = subjectPaletteIdIndex.get(raw.toLowerCase());
+      if (byId !== undefined) return byId;
+
+      const customEntry = normalizePaletteEntry({ id: `custom-${subjectPalette.length}`, light: raw, dark: raw }, subjectPalette.length);
+      if (customEntry) return registerCustomPaletteEntry(customEntry);
+    }
+
+    if (value && typeof value === 'object') {
+      const customEntry = normalizePaletteEntry({ id: `custom-${subjectPalette.length}`, ...value }, subjectPalette.length);
+      if (customEntry) return registerCustomPaletteEntry(customEntry);
+    }
+
+    return null;
+  };
+
+  const loadSubjectColorOverrides = () => {
+    const subjects = SUBJECT_COLOR_SOURCE.subjects;
+    if (!subjects || typeof subjects !== 'object' || Array.isArray(subjects)) return;
+    Object.entries(subjects).forEach(([rawCode, rawValue]) => {
+      const key = extractSubjectBase(rawCode, rawCode);
+      const palIdx = paletteIndexFromValue(rawValue);
+      if (key && palIdx !== null) subjectColorOverrides.set(key, palIdx);
+    });
+  };
+  loadSubjectColorOverrides();
+
+  const applySubjectPaletteStyles = () => {
+    if (typeof document === 'undefined' || !document.documentElement) return;
+    const styleId = 'cd-tkb-subject-color-css';
+    let styleEl = document.getElementById(styleId);
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      document.documentElement.appendChild(styleEl);
+    }
+
+    if (subjectPalette.length === 0) {
+      styleEl.textContent = '';
+      return;
+    }
+
+    const darkVars = [];
+    const lightVars = [];
+    const rules = [];
+    subjectPalette.forEach((entry, idx) => {
+      darkVars.push(`--cd-tkb-pal-${idx}-bg:${entry.dark.bg};--cd-tkb-pal-${idx}-border:${entry.dark.border};--cd-tkb-pal-${idx}-accent:${entry.dark.accent};--cd-tkb-pal-${idx}-text:${entry.dark.text};`);
+      lightVars.push(`--cd-tkb-pal-${idx}-bg:${entry.light.bg};--cd-tkb-pal-${idx}-border:${entry.light.border};--cd-tkb-pal-${idx}-accent:${entry.light.accent};--cd-tkb-pal-${idx}-text:${entry.light.text};`);
+      rules.push(`.cd-tkb-event-card[data-pal="${idx}"]{--cd-tkb-ev-bg:var(--cd-tkb-pal-${idx}-bg);--cd-tkb-ev-border:var(--cd-tkb-pal-${idx}-border);--cd-tkb-ev-accent:var(--cd-tkb-pal-${idx}-accent);--cd-tkb-ev-text:var(--cd-tkb-pal-${idx}-text);}`);
+      rules.push(`.cd-tkb-mini-dot[data-pal="${idx}"],.cd-tkb-subject-dot[data-pal="${idx}"]{background-color:var(--cd-tkb-pal-${idx}-accent);}`);
+    });
+
+    styleEl.textContent = [
+      `:root,[data-theme="dark"]{${darkVars.join('')}}`,
+      `[data-theme="light"]{${lightVars.join('')}}`,
+      ...rules
+    ].join('\n');
+
+    // Keep the generated palette after any theme-pack stylesheet.
+    if (styleEl.parentElement !== document.documentElement || document.documentElement.lastElementChild !== styleEl) {
+      document.documentElement.appendChild(styleEl);
+    }
+  };
+  applySubjectPaletteStyles();
 
   // Module state
   const weekCache = new Map();
@@ -386,30 +533,88 @@
     return extractSubjectBase(cleanClass, subjectCode);
   };
 
+  const getSubjectPaletteSize = () => Math.max(DEFAULT_PALETTE_SIZE, subjectPalette.length);
+
+  const findAvailablePaletteIndex = (used) => {
+    const size = getSubjectPaletteSize();
+    for (let i = 0; i < size; i += 1) {
+      if (!used.has(i)) return i;
+    }
+    return used.size % size;
+  };
+
+  const getPaletteIndexForKey = (key) => {
+    const normKey = extractSubjectBase(key, key);
+    if (subjectPaletteMap.has(normKey)) return subjectPaletteMap.get(normKey);
+    if (subjectColorOverrides.has(normKey)) {
+      const overrideIdx = subjectColorOverrides.get(normKey);
+      subjectPaletteMap.set(normKey, overrideIdx);
+      return overrideIdx;
+    }
+
+    const used = new Set(subjectColorOverrides.values());
+    subjectPaletteMap.forEach((idx) => used.add(idx));
+    const palIdx = findAvailablePaletteIndex(used);
+    subjectPaletteMap.set(normKey, palIdx);
+    return palIdx;
+  };
+
   const rebuildSubjectPalette = () => {
     const dkhpMap = getDangKyByClassCode();
     const keys = new Set();
-    activeDangKyRows.forEach((row) => {
-      keys.add(resolveSubjectColorKey(row.code, row.subjectCode, dkhpMap));
-    });
-    const tiets = Array.isArray(activeWeekPayload?.tiets) ? activeWeekPayload.tiets : [];
-    tiets.forEach((tiet) => {
-      keys.add(resolveSubjectColorKey(tiet.maLop, tiet.maMonHoc, dkhpMap));
+    const addKey = (code, subjectCode) => {
+      keys.add(resolveSubjectColorKey(code, subjectCode, dkhpMap));
+    };
+
+    activeDangKyRows.forEach((row) => addKey(row.code, row.subjectCode));
+
+    const semesterPrefix = `${getSemesterKey(activeSemester)}|`;
+    weekCache.forEach((payload, cacheKey) => {
+      if (!cacheKey.startsWith(semesterPrefix)) return;
+      const tiets = Array.isArray(payload?.tiets) ? payload.tiets : [];
+      tiets.forEach((tiet) => {
+        if (!tiet || isCancelledTiet(tiet)) return;
+        addKey(tiet.maLop, tiet.maMonHoc);
+      });
     });
 
-    const sorted = Array.from(keys).sort();
+    const sortedKeys = Array.from(keys).sort();
     const nextMap = new Map();
-    sorted.forEach((k, idx) => {
-      nextMap.set(k, idx % 6);
+    const used = new Set();
+
+    // Reserve explicitly configured subject colors first
+    sortedKeys.forEach((key) => {
+      const overrideIdx = subjectColorOverrides.get(key);
+      if (overrideIdx === undefined) return;
+      nextMap.set(key, overrideIdx);
+      used.add(overrideIdx);
     });
+
+    // Auto-assign the remaining subjects to unused palette slots
+    const size = getSubjectPaletteSize();
+    let overflowIdx = 0;
+    sortedKeys.forEach((key) => {
+      if (nextMap.has(key)) return;
+      let palIdx = -1;
+      for (let i = 0; i < size; i += 1) {
+        if (!used.has(i)) {
+          palIdx = i;
+          break;
+        }
+      }
+      if (palIdx === -1) {
+        palIdx = overflowIdx % size;
+        overflowIdx += 1;
+      }
+      nextMap.set(key, palIdx);
+      used.add(palIdx);
+    });
+
     subjectPaletteMap = nextMap;
   };
 
-  const getPaletteIndex = (code, subjectCode, dkhpMap = null) => {
-    const key = resolveSubjectColorKey(code, subjectCode, dkhpMap);
-    if (subjectPaletteMap.has(key)) return subjectPaletteMap.get(key);
-    return hashString(key) % 6;
-  };
+  const getPaletteIndex = (code, subjectCode, dkhpMap = null) =>
+    getPaletteIndexForKey(resolveSubjectColorKey(code, subjectCode, dkhpMap));
 
   // Parse /api/sinh-vien/tkb/dang-ky rows + enrich from native DOM table if available
   const extractNativeDkhpTableMap = () => {
@@ -895,12 +1100,27 @@
     return { status: 'completed', label: 'Đã học' };
   };
 
-  // Project expected dots onto mini calendar dates
-  const getDotsForDate = (dateYmd) => {
+  // Project expected dots onto mini calendar dates (one dot per distinct subject)
+  const getDotsForDate = (dateYmd, dkhpMap = null) => {
     const weekStart = getWeekStartYmd(parseLocalYmd(dateYmd));
     const cachedWeek = weekCache.get(getWeekKey(activeSemester, weekStart));
-    const dkhpMap = getDangKyByClassCode();
-    const palettes = new Set();
+    const classMap = dkhpMap || getDangKyByClassCode();
+    const subjects = new Map();
+
+    const addSubject = (key, name, startMin) => {
+      if (!key) return;
+      const existing = subjects.get(key);
+      if (existing) {
+        if (name && !existing.name) existing.name = name;
+        if (Number.isFinite(startMin) && startMin < existing.startMin) existing.startMin = startMin;
+        return;
+      }
+      subjects.set(key, {
+        key,
+        name: name || '',
+        startMin: Number.isFinite(startMin) ? startMin : Number.MAX_SAFE_INTEGER
+      });
+    };
 
     if (cachedWeek && Array.isArray(cachedWeek.tiets)) {
       const holidayMap = getWeekHolidayMap(cachedWeek, [dateYmd]);
@@ -917,9 +1137,22 @@
         } else if (!thuSet.has(Number(tiet.thu))) {
           return;
         }
-        palettes.add(getPaletteIndex(tiet.maLop, tiet.maMonHoc, dkhpMap));
+
+        const classCode = cleanCode(tiet.maLop || '');
+        const dkhpRow = classCode ? classMap.get(classCode) : null;
+        const startInfo = TKB_PERIOD_TIMES[Number(tiet.tietBatDau)];
+        const startMin = timeToMinutes(cleanText(tiet.gioBatDau) || startInfo?.start || '');
+
+        addSubject(
+          resolveSubjectColorKey(tiet.maLop, tiet.maMonHoc, classMap),
+          cleanText(tiet.tenMonHoc || dkhpRow?.subjectName || ''),
+          startMin
+        );
       });
-      return Array.from(palettes).sort((a, b) => a - b).slice(0, 3);
+
+      return Array.from(subjects.values())
+        .sort((a, b) => (a.startMin - b.startMin) || a.key.localeCompare(b.key))
+        .map((entry) => ({ ...entry, palIdx: getPaletteIndexForKey(entry.key) }));
     }
 
     // Fallback projection from activeDangKyRows for unfetched weeks
@@ -939,17 +1172,35 @@
           const startDt = parseLocalYmd(row.startDate);
           if (startDt) {
             const startMon = parseLocalYmd(getWeekStartYmd(startDt));
-            const diffWeeks = Math.floor(Math.round((targetMonday.getTime() - startMon.getTime()) / 86400000) / 7);
-            if (diffWeeks < 0 || diffWeeks % 2 !== 0) return;
+            if (startMon) {
+              const diffWeeks = Math.floor(Math.round((targetMonday.getTime() - startMon.getTime()) / 86400000) / 7);
+              if (diffWeeks < 0 || diffWeeks % 2 !== 0) return;
+            }
           }
         }
-        if (row.slots.some((s) => thuSet.has(Number(s.thu)))) {
-          palettes.add(getPaletteIndex(row.code, row.subjectCode, dkhpMap));
-        }
+
+        const slots = Array.isArray(row.slots) ? row.slots : [];
+        const matchingSlots = slots.filter((slot) => thuSet.has(Number(slot.thu)));
+        if (matchingSlots.length === 0) return;
+
+        let startMin = Number.MAX_SAFE_INTEGER;
+        matchingSlots.forEach((slot) => {
+          const slotInfo = TKB_PERIOD_TIMES[Number(slot.tietBatDau)];
+          const slotMin = timeToMinutes(slotInfo?.start || '');
+          if (slotMin !== null && slotMin < startMin) startMin = slotMin;
+        });
+
+        addSubject(
+          resolveSubjectColorKey(row.code, row.subjectCode, classMap),
+          row.subjectName,
+          startMin
+        );
       });
     }
 
-    return Array.from(palettes).sort((a, b) => a - b).slice(0, 3);
+    return Array.from(subjects.values())
+      .sort((a, b) => (a.startMin - b.startMin) || a.key.localeCompare(b.key))
+      .map((entry) => ({ ...entry, palIdx: getPaletteIndexForKey(entry.key) }));
   };
 
   // DOM Renderers
@@ -1294,6 +1545,7 @@
     const weekEndYmd = addDaysYmd(weekStartYmd, 6);
 
     gridEl.replaceChildren();
+    const dkhpMap = getDangKyByClassCode();
     for (let i = 0; i < 42; i += 1) {
       const cellDt = new Date(gridStartDate.getFullYear(), gridStartDate.getMonth(), gridStartDate.getDate() + i);
       const ymd = toLocalYmd(cellDt);
@@ -1320,13 +1572,18 @@
 
       const dotsWrap = document.createElement('span');
       dotsWrap.className = 'cd-tkb-mini-dots';
-      const dotPalettes = getDotsForDate(ymd);
-      dotPalettes.forEach((pal) => {
+      const daySubjects = getDotsForDate(ymd, dkhpMap);
+      daySubjects.slice(0, MAX_MINI_CAL_DOTS).forEach((entry) => {
         const dot = document.createElement('span');
         dot.className = 'cd-tkb-mini-dot';
-        dot.dataset.pal = String(pal);
+        dot.dataset.pal = String(entry.palIdx);
+        if (entry.name) dot.title = entry.name;
         dotsWrap.appendChild(dot);
       });
+      if (daySubjects.length > 0) {
+        const names = Array.from(new Set(daySubjects.map((entry) => entry.name).filter(Boolean)));
+        if (names.length > 0) btn.title = names.join(' · ');
+      }
       btn.appendChild(dotsWrap);
 
       btn.addEventListener('click', () => selectCalendarDate(ymd));
@@ -1708,6 +1965,7 @@
 
   const renderAll = () => {
     if (!document.getElementById('cd-tkb-view')) return;
+    applySubjectPaletteStyles();
     rebuildSubjectPalette();
     renderToolbar();
     renderWeeklyGrid();

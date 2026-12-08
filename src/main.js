@@ -78,6 +78,26 @@ function readJsonAsset(relativePath, fallback = { items: [], excludeTitles: [] }
   }
 }
 
+function readSubjectColorConfig() {
+  const fallback = { palette: [], subjects: {} };
+  const raw = readAsset('config/subject-colors.json');
+  if (!raw) return fallback;
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback;
+    return {
+      palette: Array.isArray(parsed.palette) ? parsed.palette : [],
+      subjects: parsed.subjects && typeof parsed.subjects === 'object' && !Array.isArray(parsed.subjects)
+        ? parsed.subjects
+        : {}
+    };
+  } catch (err) {
+    console.error('[UIT Wrapper] Failed to parse config/subject-colors.json:', err);
+    return fallback;
+  }
+}
+
 function readDefaultSettings() {
   const fallback = {
     system: {
@@ -698,6 +718,7 @@ const ASSETS = {
   shellJs: readAssetFromCandidates(['scripts/shell.js', 'src/scripts/shell.js', 'shell.js']),
   trangChuJs: readAsset('scripts/trang-chu.js'),
   tkbJs: readAsset('scripts/tkb.js'),
+  subjectColors: readSubjectColorConfig(),
   searchItems: readJsonAsset('config/search-items.json', { items: [], excludeTitles: [] }),
   configModalHtml: readAsset('layouts/config-modal.html'),
   configModalCss: readAsset('styles/config-modal.css'),
@@ -1706,6 +1727,7 @@ function injectCustomUI(webContents) {
       if (!window.__UIT_BRAND__)             { window.__UIT_BRAND__ = ${JSON.stringify(BRAND_WHITE_BASE64)}; }
       if (!window.__UIT_APP_VERSION__)       { window.__UIT_APP_VERSION__ = ${JSON.stringify(appVersion)}; }
       if (!window.__UIT_SEARCH_ITEMS__)      { window.__UIT_SEARCH_ITEMS__ = ${JSON.stringify(ASSETS.searchItems)}; }
+      if (!window.__UIT_SUBJECT_COLORS__)    { window.__UIT_SUBJECT_COLORS__ = ${JSON.stringify(ASSETS.subjectColors)}; }
       if (!window.__UIT_GRADE_LOOTBOX_HTML__) { window.__UIT_GRADE_LOOTBOX_HTML__ = ${JSON.stringify(ASSETS.gradeLootboxHtml)}; }
       window.__UIT_DEFAULT_SETTINGS__ = ${JSON.stringify(DEFAULT_SETTINGS)};
       window.__UIT_WEB_SHORTCUTS__ = ${JSON.stringify(webShortcuts)};

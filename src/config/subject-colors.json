@@ -1,0 +1,66 @@
+{
+  "_help": "Them mau mon hoc tai day. subjects: \"IT001\": 0 (vi tri trong palette), \"IT002\": \"teal\" (id mau), hoac \"IT003\": \"#ff8800\" (ma mau tuy chinh). Moi mau gom light/dark de hien thi dung theo theme.",
+  "palette": [
+    {
+      "id": "blue",
+      "light": { "bg": "#039be5", "border": "#0288d1", "accent": "#0284c7", "text": "#ffffff" },
+      "dark": { "bg": "#4b96d2", "border": "#3d83bd", "accent": "#7cc4fa", "text": "#091522" }
+    },
+    {
+      "id": "rose",
+      "light": { "bg": "#dd6472", "border": "#c95361", "accent": "#db2777", "text": "#ffffff" },
+      "dark": { "bg": "#e2788e", "border": "#cc6379", "accent": "#f472b6", "text": "#1c0910" }
+    },
+    {
+      "id": "violet",
+      "light": { "bg": "#6f7cc9", "border": "#5e6bb8", "accent": "#7c3aed", "text": "#ffffff" },
+      "dark": { "bg": "#958ce6", "border": "#7f76d1", "accent": "#a78bfa", "text": "#100b26" }
+    },
+    {
+      "id": "amber",
+      "light": { "bg": "#f5be2e", "border": "#dfa81b", "accent": "#d97706", "text": "#1e1604" },
+      "dark": { "bg": "#e4b649", "border": "#cc9f35", "accent": "#fbbf24", "text": "#1c1303" }
+    },
+    {
+      "id": "emerald",
+      "light": { "bg": "#2ba86e", "border": "#22935e", "accent": "#059669", "text": "#ffffff" },
+      "dark": { "bg": "#48b885", "border": "#38a171", "accent": "#34d399", "text": "#061c12" }
+    },
+    {
+      "id": "orange",
+      "light": { "bg": "#ef6c35", "border": "#da5a24", "accent": "#ea580c", "text": "#ffffff" },
+      "dark": { "bg": "#e68c4c", "border": "#cf7738", "accent": "#fb923c", "text": "#1f0e04" }
+    },
+    {
+      "id": "teal",
+      "light": { "bg": "#0e9f9a", "border": "#0b8a86", "accent": "#0d9488", "text": "#ffffff" },
+      "dark": { "bg": "#2fb3a8", "border": "#269b91", "accent": "#2dd4bf", "text": "#041b18" }
+    },
+    {
+      "id": "indigo",
+      "light": { "bg": "#4f6bed", "border": "#3f5ad4", "accent": "#4f46e5", "text": "#ffffff" },
+      "dark": { "bg": "#7b8ce8", "border": "#6677d6", "accent": "#818cf8", "text": "#0b1026" }
+    },
+    {
+      "id": "brown",
+      "light": { "bg": "#a8703d", "border": "#935f30", "accent": "#b45309", "text": "#ffffff" },
+      "dark": { "bg": "#b98a56", "border": "#a27645", "accent": "#d97706", "text": "#1f0e04" }
+    },
+    {
+      "id": "slate",
+      "light": { "bg": "#64748b", "border": "#55647a", "accent": "#64748b", "text": "#ffffff" },
+      "dark": { "bg": "#7d8ba1", "border": "#69768c", "accent": "#94a3b8", "text": "#0b1020" }
+    },
+    {
+      "id": "lime",
+      "light": { "bg": "#7fa61c", "border": "#6b8d13", "accent": "#65a30d", "text": "#141a03" },
+      "dark": { "bg": "#9dbb3f", "border": "#86a32f", "accent": "#a3e635", "text": "#121803" }
+    },
+    {
+      "id": "fuchsia",
+      "light": { "bg": "#c247a3", "border": "#ad3990", "accent": "#c026d3", "text": "#ffffff" },
+      "dark": { "bg": "#d469ba", "border": "#be56a5", "accent": "#e879f9", "text": "#200716" }
+    }
+  ],
+  "subjects": {}
+}
