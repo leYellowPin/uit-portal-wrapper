@@ -396,6 +396,7 @@
   let activeSubjectFilter = ''; // subjectCode or classCode
   let activeWeekPayload = null;
   let activeDangKyRows = [];
+  let dangKyRowsSemesterKey = '';
   let isWeekLoading = false;
   let isDangKyLoading = false;
   let weekLoadError = '';
@@ -680,6 +681,11 @@
     const endDate = String(raw.endDate || raw.ngayKetThuc || '').slice(0, 10);
     const weekly2 = Number(raw.weekly2 ?? raw.chuKy ?? (raw.cachTuan ? 2 : 1)) || 1;
     const status = cleanText(raw.status || raw.trangThai || '');
+    const subjectId = String(raw.subjectId ?? raw.subjectID ?? raw.subject_id ?? raw.id ?? '').trim();
+    const rawHasSyllabus = raw.hasSyllabus ?? raw.has_syllabus;
+    const hasSyllabus = rawHasSyllabus === true || rawHasSyllabus === false
+      ? rawHasSyllabus
+      : (rawHasSyllabus === 1 || rawHasSyllabus === 0 ? Boolean(rawHasSyllabus) : null);
 
     const rawCredits = raw.credits ?? raw.credit ?? raw.soTinChi ?? raw.tc ?? raw.soTc ?? null;
     let credits = rawCredits !== null && rawCredits !== undefined && rawCredits !== '' ? Number(rawCredits) : null;
@@ -703,7 +709,12 @@
         })).filter((s) => Number.isFinite(s.thu))
       : [];
 
-    const syllabusUrl = String(raw.syllabusUrl || raw.deCuongUrl || raw.urlDeCuong || syllabusUrlByClass.get(code) || '');
+    const syllabusUrlFromId = subjectId
+      ? `https://portal.uit.edu.vn/api/sv/tkb/syllabus/${encodeURIComponent(subjectId)}`
+      : '';
+    const syllabusUrl = hasSyllabus === false
+      ? ''
+      : String(syllabusUrlFromId || raw.syllabusUrl || raw.deCuongUrl || raw.urlDeCuong || syllabusUrlByClass.get(code) || '');
     if (syllabusUrl && code) syllabusUrlByClass.set(code, syllabusUrl);
 
     const nativeExtra = nativeMap?.get(code);
@@ -728,6 +739,8 @@
       status,
       slots,
       siSo,
+      subjectId,
+      hasSyllabus,
       syllabusUrl
     };
   };
@@ -790,6 +803,8 @@
         status: 'active',
         slots,
         siSo,
+        subjectId: '',
+        hasSyllabus: syllabusUrl ? true : null,
         syllabusUrl
       });
     });
@@ -830,12 +845,13 @@
     const task = (async () => {
       const requestRows = async (mode) => {
         const u = new URL('https://portal.uit.edu.vn/api/sinh-vien/tkb/dang-ky');
-        if (mode !== 'none' && sem?.hocKy && sem?.namHoc) {
-          u.searchParams.set('hocKy', String(sem.hocKy));
-          u.searchParams.set('namHoc', String(sem.namHoc));
-          if (mode === 'full' && sem.yearId) {
-            u.searchParams.set('yearId', String(sem.yearId));
-          }
+        if (mode !== 'none') {
+          const hocKy = String(sem?.hocKy || '').trim();
+          const namHoc = String(sem?.namHoc || '').trim();
+          const yearId = mode === 'full' ? String(sem?.yearId || '').trim() : '';
+          if (hocKy) u.searchParams.set('hocKy', hocKy);
+          if (yearId) u.searchParams.set('yearId', yearId);
+          else if (namHoc) u.searchParams.set('namHoc', namHoc);
         }
         const res = await fetch(u.toString(), {
           method: 'GET',
@@ -1010,7 +1026,9 @@
       const cancelled = isCancelledTiet(tiet);
       const makeup = isMakeupTiet(tiet);
       const note = cleanText(tiet.ghiChu || tiet.lyDo || '');
-      const syllabusUrl = String(tiet.deCuongUrl || tiet.urlDeCuong || dkhpRow?.syllabusUrl || syllabusUrlByClass.get(classCode) || '');
+      const syllabusUrl = dkhpRow?.hasSyllabus === false
+        ? ''
+        : String(tiet.deCuongUrl || tiet.urlDeCuong || dkhpRow?.syllabusUrl || syllabusUrlByClass.get(classCode) || '');
 
       events.push({
         id: id || `${dateYmd}-${classCode}-${startPeriod}-${endPeriod}`,
@@ -1042,6 +1060,7 @@
           : '',
         weekly2: dkhpRow?.weekly2 || 1,
         syllabusUrl,
+        hasSyllabus: dkhpRow?.hasSyllabus ?? null,
         palIdx: getPaletteIndex(classCode, subjectCode, dkhpMap)
       });
     });
@@ -1333,7 +1352,11 @@
       if (currentYr && !opts.some((o) => o.value === currentYr)) {
         opts.unshift({ value: currentYr, label: `${currentYr}-${Number(currentYr) + 1}` });
       }
-      if (yrSelect.options.length !== opts.length) {
+      const desiredSignature = opts.map((o) => `${o.value}\u0000${o.label}`).join('\u0001');
+      const currentSignature = Array.from(yrSelect.options)
+        .map((o) => `${o.value}\u0000${o.textContent}`)
+        .join('\u0001');
+      if (desiredSignature !== currentSignature) {
         yrSelect.replaceChildren();
         opts.forEach((o) => {
           const opt = document.createElement('option');
@@ -1763,10 +1786,12 @@
     if (!tbodyEl || !emptyEl) return;
 
     tbodyEl.replaceChildren();
-    const rows = getVisibleDangKyRows();
+    const semesterKey = getSemesterKey(activeSemester);
+    const rowsAreCurrent = Boolean(dangKyRowsSemesterKey) && dangKyRowsSemesterKey === semesterKey;
+    const rows = rowsAreCurrent ? getVisibleDangKyRows() : [];
     if (rows.length === 0) {
       emptyEl.hidden = false;
-      emptyEl.textContent = isDangKyLoading
+      emptyEl.textContent = isDangKyLoading || !rowsAreCurrent
         ? 'Đang tải danh sách lớp học phần đã đăng ký...'
         : 'Không có dữ liệu lớp học phần cho học kỳ đã chọn.';
       return;
@@ -1877,6 +1902,71 @@
     container.appendChild(row);
   };
 
+  const downloadSyllabusFile = async (url, fallbackName) => {
+    const res = await fetch(url, {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: '*/*' }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('text/html')) throw new Error('Unexpected HTML response');
+
+    const blob = await res.blob();
+    const disposition = res.headers.get('content-disposition') || '';
+    const filenameMatch = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+    let filename = fallbackName || 'de_cuong_mon_hoc';
+    if (filenameMatch?.[1]) {
+      const rawName = filenameMatch[1].trim();
+      try {
+        filename = decodeURIComponent(rawName);
+      } catch {
+        filename = rawName;
+      }
+    }
+
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  };
+
+  const createSyllabusDownloadButton = (row) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'cd-tkb-action-btn';
+    const label = 'Tải đề cương';
+    button.textContent = label;
+
+    if (!row.syllabusUrl || row.hasSyllabus === false) {
+      button.disabled = true;
+      button.textContent = 'Chưa có đề cương';
+      button.title = 'Môn học chưa có file đề cương trên hệ thống';
+      return button;
+    }
+
+    button.title = 'Tải đề cương môn học';
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      button.textContent = 'Đang tải…';
+      try {
+        await downloadSyllabusFile(row.syllabusUrl, `de_cuong_${row.subjectCode || row.code || 'mon_hoc'}`);
+        button.textContent = 'Đã tải';
+      } catch {
+        button.textContent = 'Không tải được';
+      }
+      setTimeout(() => {
+        button.disabled = false;
+        button.textContent = label;
+      }, 1800);
+    });
+    return button;
+  };
+
   const openDetailModal = (ev) => {
     const modal = document.getElementById('cd-tkb-detail-modal');
     const badgesEl = document.getElementById('cd-tkb-detail-badges');
@@ -1914,13 +2004,13 @@
     if (ev.note) appendModalRow(rowsEl, 'Ghi chú', ev.note);
 
     footerEl.replaceChildren();
-    if (ev.syllabusUrl) {
-      const link = document.createElement('a');
-      link.href = ev.syllabusUrl;
-      link.download = '';
-      link.className = 'cd-tkb-action-btn';
-      link.textContent = 'Tải đề cương môn học';
-      footerEl.appendChild(link);
+    if (ev.syllabusUrl || ev.hasSyllabus === false) {
+      footerEl.appendChild(createSyllabusDownloadButton({
+        syllabusUrl: ev.syllabusUrl,
+        hasSyllabus: ev.hasSyllabus,
+        subjectCode: ev.subjectCode,
+        code: ev.classCode
+      }));
     }
 
     const filterKey = ev.classCode || ev.subjectCode;
@@ -1977,14 +2067,7 @@
     }
 
     footerEl.replaceChildren();
-    if (row.syllabusUrl) {
-      const link = document.createElement('a');
-      link.href = row.syllabusUrl;
-      link.download = '';
-      link.className = 'cd-tkb-action-btn';
-      link.textContent = 'Tải đề cương môn học';
-      footerEl.appendChild(link);
-    }
+    footerEl.appendChild(createSyllabusDownloadButton(row));
 
     const viewWeekBtn = document.createElement('button');
     viewWeekBtn.type = 'button';
@@ -2074,7 +2157,7 @@
     renderDkhpView();
   };
 
-  const loadSemesterAndWeek = async ({ jumpSmartOnEmpty = false } = {}) => {
+  const loadSemesterAndWeek = async ({ jumpSmartOnEmpty = false, forceDangKy = false } = {}) => {
     const seq = ++renderSeq;
     const sem = activeSemester;
     const weekStart = currentWeekStart;
@@ -2093,18 +2176,22 @@
     }
     if (cachedDk) {
       activeDangKyRows = cachedDk;
+      dangKyRowsSemesterKey = getSemesterKey(sem);
       isDangKyLoading = false;
     } else {
+      activeDangKyRows = [];
+      dangKyRowsSemesterKey = '';
       isDangKyLoading = true;
     }
 
     renderAll();
 
-    const dkTask = fetchDangKyForSemester(sem)
+    const dkTask = fetchDangKyForSemester(sem, forceDangKy)
       .then((rows) => {
         if (seq !== renderSeq) return rows;
         isDangKyLoading = false;
         activeDangKyRows = rows;
+        dangKyRowsSemesterKey = getSemesterKey(sem);
         const visibleRows = rows.filter((row) => !isDraftDangKyRow(row));
         if (jumpSmartOnEmpty && visibleRows.length > 0) {
           const starts = visibleRows.map((r) => r.startDate).filter(Boolean).sort();
@@ -2156,6 +2243,7 @@
               fetchDangKyForSemester(altSem).then((rows) => {
                 if (seq === renderSeq) {
                   activeDangKyRows = rows;
+                  dangKyRowsSemesterKey = getSemesterKey(altSem);
                   renderAll();
                 }
               }).catch(() => {});
@@ -2219,17 +2307,23 @@
       activeTab = 'lich-tuan';
     }
 
-    if (activeTab === 'dang-ky' && activeDangKyRows.length === 0 && activeSemester) {
+    const semesterKey = activeSemester ? getSemesterKey(activeSemester) : '';
+    const rowsAreCurrent = Boolean(semesterKey) && dangKyRowsSemesterKey === semesterKey;
+    if (activeTab === 'dang-ky' && activeSemester && (!rowsAreCurrent || activeDangKyRows.length === 0)) {
       isDangKyLoading = true;
+      if (!rowsAreCurrent) activeDangKyRows = [];
       renderAll();
       triggerNativeDkhpTabFetch();
       fetchDangKyForSemester(activeSemester, true)
         .then((rows) => {
+          if (getSemesterKey(activeSemester) !== semesterKey) return;
           isDangKyLoading = false;
-          if (rows.length > 0) activeDangKyRows = rows;
+          activeDangKyRows = rows;
+          dangKyRowsSemesterKey = semesterKey;
           renderAll();
         })
         .catch(() => {
+          if (getSemesterKey(activeSemester) !== semesterKey) return;
           isDangKyLoading = false;
           renderAll();
         });
@@ -2260,7 +2354,7 @@
       activeSemester = { ...activeSemester, hocKy: String(e.target.value) };
       activeSubjectFilter = '';
       syncNativeSemesterFilter(activeSemester);
-      loadSemesterAndWeek({ jumpSmartOnEmpty: true });
+      loadSemesterAndWeek({ jumpSmartOnEmpty: true, forceDangKy: true });
     });
 
     document.getElementById('cd-tkb-year-select')?.addEventListener('change', (e) => {
@@ -2268,7 +2362,7 @@
       activeSemester = { ...activeSemester, namHoc, yearId: resolveYearId(namHoc) };
       activeSubjectFilter = '';
       syncNativeSemesterFilter(activeSemester);
-      loadSemesterAndWeek({ jumpSmartOnEmpty: true });
+      loadSemesterAndWeek({ jumpSmartOnEmpty: true, forceDangKy: true });
     });
 
     document.getElementById('cd-tkb-mini-prev')?.addEventListener('click', () => {
@@ -2281,10 +2375,6 @@
       const d = new Date(miniCalMonth.year, miniCalMonth.month + 1, 1);
       miniCalMonth = { year: d.getFullYear(), month: d.getMonth() };
       renderMiniCalendar();
-    });
-
-    document.getElementById('cd-tkb-syllabus-btn')?.addEventListener('click', () => {
-      triggerNativePortalButton('tai de cuong');
     });
 
     document.getElementById('cd-tkb-gcal-btn')?.addEventListener('click', () => {
@@ -2352,18 +2442,35 @@
   window.__onTkbDangKyNativeFetched = (data, searchParams) => {
     const rawRows = extractDangKyArray(data);
     if (rawRows.length === 0) return;
+    const responseHocKy = data && data.hocKy !== null && data.hocKy !== undefined ? String(data.hocKy) : '';
+    const responseYearId = data && data.yearId !== null && data.yearId !== undefined ? String(data.yearId) : '';
+    const paramHocKy = searchParams?.get('hocKy') || '';
+    const paramYearId = searchParams?.get('yearId') || '';
+    let namHoc = searchParams?.get('namHoc') || '';
+    if (!namHoc) {
+      const targetYearId = paramYearId || responseYearId;
+      if (targetYearId) {
+        const yearMatch = availableYears.find((y) => resolveYearId(y.value) === targetYearId);
+        if (yearMatch) namHoc = yearMatch.value;
+      }
+    }
     const sem = {
-      hocKy: searchParams?.get('hocKy') || activeSemester?.hocKy || '1',
-      namHoc: searchParams?.get('namHoc') || activeSemester?.namHoc || String(deriveDefaultSemesterParams().namHoc),
-      yearId: searchParams?.get('yearId') || activeSemester?.yearId || ''
+      hocKy: paramHocKy || responseHocKy || activeSemester?.hocKy || '1',
+      namHoc: namHoc || activeSemester?.namHoc || String(deriveDefaultSemesterParams().namHoc),
+      yearId: paramYearId || responseYearId || activeSemester?.yearId || ''
     };
     const key = getSemesterKey(sem);
     const nativeMap = extractNativeDkhpTableMap();
     const normalized = rawRows.map((r) => normalizeDangKyRow(r, nativeMap)).filter(Boolean);
     if (normalized.length === 0) return;
     dangKyCache.set(key, normalized);
-    if (document.getElementById('cd-tkb-view')) {
+    if (
+      activeSemester &&
+      document.getElementById('cd-tkb-view') &&
+      getSemesterKey(activeSemester) === key
+    ) {
       activeDangKyRows = normalized;
+      dangKyRowsSemesterKey = key;
       isDangKyLoading = false;
       renderAll();
     }
@@ -2377,6 +2484,8 @@
     dangKyCache.clear();
     dangKyInFlight.clear();
     activeWeekPayload = null;
+    activeDangKyRows = [];
+    dangKyRowsSemesterKey = '';
     if (typeof prevClearCache === 'function') prevClearCache();
   };
 
@@ -2391,6 +2500,7 @@
       const fallbackRows = parseNativeDkhpRowsFallback();
       if (fallbackRows.length > 0) {
         activeDangKyRows = fallbackRows;
+        dangKyRowsSemesterKey = getSemesterKey(activeSemester);
         renderAll();
         return;
       }
@@ -2412,7 +2522,7 @@
           r.siSo = extra.siSo;
           enriched = true;
         }
-        if (!r.syllabusUrl && extra.syllabusUrl) {
+        if (!r.syllabusUrl && r.hasSyllabus !== false && extra.syllabusUrl) {
           r.syllabusUrl = extra.syllabusUrl;
           enriched = true;
         }
@@ -2466,7 +2576,10 @@
           parsedDangKy?.key === getSemesterKey(activeSemester) &&
           Array.isArray(parsedDangKy.rows)
         ) {
-          dangKyCache.set(parsedDangKy.key, parsedDangKy.rows);
+          const isCurrentSchema = parsedDangKy.rows.length === 0
+            || parsedDangKy.rows.every((row) => Object.prototype.hasOwnProperty.call(row, 'hasSyllabus')
+              && Object.prototype.hasOwnProperty.call(row, 'subjectId'));
+          if (isCurrentSchema) dangKyCache.set(parsedDangKy.key, parsedDangKy.rows);
         }
       }
     } catch {}
