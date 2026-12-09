@@ -527,6 +527,12 @@
     return map;
   };
 
+  // Registered classes with status "draft" stay in the data set so their weekly
+  // tiets can be recognised, but they are hidden from every TKB surface.
+  const isDraftDangKyRow = (row) => normalizeText(row?.status) === 'draft';
+  const isDraftTiet = (tiet) => normalizeText(tiet?.trangThai) === 'draft' || normalizeText(tiet?.status) === 'draft';
+  const getVisibleDangKyRows = () => activeDangKyRows.filter((row) => !isDraftDangKyRow(row));
+
   const resolveSubjectColorKey = (code, subjectCode, dkhpMap = null) => {
     const cleanClass = cleanCode(code);
     if (cleanClass && dkhpMap && dkhpMap.has(cleanClass)) {
@@ -569,6 +575,8 @@
       keys.add(resolveSubjectColorKey(code, subjectCode, dkhpMap));
     };
 
+    // Draft classes still reserve their palette slot so hiding them does not
+    // re-shuffle the colors of the subjects that remain visible.
     activeDangKyRows.forEach((row) => addKey(row.code, row.subjectCode));
 
     const semesterPrefix = `${getSemesterKey(activeSemester)}|`;
@@ -993,6 +1001,7 @@
 
       const classCode = cleanCode(tiet.maLop || '');
       const dkhpRow = classCode ? dkhpMap.get(classCode) : null;
+      if (isDraftDangKyRow(dkhpRow) || isDraftTiet(tiet)) return;
       const subjectCode = cleanCode(tiet.maMonHoc) || dkhpRow?.subjectCode || (classCode ? classCode.split('.')[0] : '');
       const subjectName = cleanText(tiet.tenMonHoc || dkhpRow?.subjectName || classCode || subjectCode || 'Môn học');
       const methodCode = cleanCode(tiet.hinhThuc || dkhpRow?.methodCode || '').toUpperCase();
@@ -1099,7 +1108,7 @@
 
     const nowMin = now.getHours() * 60 + now.getMinutes();
     if (nowMin < ev.startMin) return { status: 'upcoming', label: 'Chưa học' };
-    if (nowMin < ev.endMin) return { status: 'ongoing', label: 'Đang học' };
+    if (nowMin < ev.endMin) return { status: 'ongoing', label: 'Đang diễn ra' };
     return { status: 'completed', label: 'Đã học' };
   };
 
@@ -1146,6 +1155,7 @@
 
         const classCode = cleanCode(tiet.maLop || '');
         const dkhpRow = classCode ? classMap.get(classCode) : null;
+        if (isDraftDangKyRow(dkhpRow) || isDraftTiet(tiet)) return;
         const startInfo = TKB_PERIOD_TIMES[Number(tiet.tietBatDau)];
         const startMin = timeToMinutes(cleanText(tiet.gioBatDau) || startInfo?.start || '');
 
@@ -1285,7 +1295,6 @@
   const renderToolbar = () => {
     const viewEl = document.getElementById('cd-tkb-view');
     const monthTitleEl = document.getElementById('cd-tkb-month-title');
-    const weekRangeEl = document.getElementById('cd-tkb-week-range');
     const navGroupEl = viewEl?.querySelector('.cd-tkb-nav-group');
     const asideEl = viewEl?.querySelector('.cd-tkb-aside');
     const hkSelect = document.getElementById('cd-tkb-semester-select');
@@ -1297,7 +1306,6 @@
 
     const startDt = parseLocalYmd(currentWeekStart) || new Date();
     const midDt = parseLocalYmd(addDaysYmd(currentWeekStart, 3)) || startDt;
-    const endYmd = addDaysYmd(currentWeekStart, 6);
     const isWeek = activeTab === 'lich-tuan';
 
     if (viewEl) {
@@ -1308,10 +1316,6 @@
       monthTitleEl.textContent = isWeek
         ? `Tháng ${midDt.getMonth() + 1}, ${midDt.getFullYear()}`
         : 'Lớp đã đăng ký (ĐKHP)';
-    }
-    if (weekRangeEl) {
-      weekRangeEl.textContent = `${formatDdMm(currentWeekStart)} – ${formatDdMmYyyy(endYmd)}`;
-      weekRangeEl.hidden = !isWeek;
     }
     if (navGroupEl) {
       navGroupEl.hidden = !isWeek;
@@ -1506,6 +1510,7 @@
         const frag = eventTpl.content.cloneNode(true);
         const card = frag.querySelector('.cd-tkb-event-card');
         const titleEl = frag.querySelector('.cd-tkb-event-title');
+        const liveEl = frag.querySelector('.cd-tkb-event-live');
         const timeEl = frag.querySelector('.cd-tkb-event-time');
         const tagsEl = frag.querySelector('.cd-tkb-event-tags');
         const bottomEl = frag.querySelector('.cd-tkb-event-bottom');
@@ -1525,7 +1530,13 @@
         if (heightPx < 82) card.classList.add('is-compact');
 
         const live = evaluateLiveStatus(ev, now);
-        if (live.status === 'ongoing') card.classList.add('is-ongoing');
+        if (live.status === 'ongoing') {
+          card.classList.add('is-ongoing');
+          if (liveEl) {
+            liveEl.textContent = live.label;
+            liveEl.hidden = false;
+          }
+        }
         if (ev.cancelled) card.classList.add('is-cancelled');
 
         if (activeSubjectFilter) {
@@ -1684,15 +1695,16 @@
     const tpl = document.getElementById('cd-tkb-subject-quick-template');
     if (!listEl || !tpl) return;
 
-    const totalCredits = activeDangKyRows.reduce((acc, r) => acc + (Number(r.credits) || 0), 0);
+    const rows = getVisibleDangKyRows();
+    const totalCredits = rows.reduce((acc, r) => acc + (Number(r.credits) || 0), 0);
     if (countEl) {
       countEl.textContent = totalCredits > 0
-        ? `${activeDangKyRows.length} lớp · ${totalCredits} TC`
-        : `${activeDangKyRows.length} lớp`;
+        ? `${rows.length} lớp · ${totalCredits} TC`
+        : `${rows.length} lớp`;
     }
 
     listEl.replaceChildren();
-    if (activeDangKyRows.length === 0) {
+    if (rows.length === 0) {
       const p = document.createElement('p');
       p.className = 'cd-tkb-aside-empty';
       p.textContent = 'Chưa có danh sách lớp học phần cho học kỳ này.';
@@ -1701,7 +1713,7 @@
     }
 
     const dkhpMap = getDangKyByClassCode();
-    activeDangKyRows.forEach((row) => {
+    rows.forEach((row) => {
       const frag = tpl.content.cloneNode(true);
       const btn = frag.querySelector('.cd-tkb-subject-quick-item');
       const dotEl = frag.querySelector('.cd-tkb-subject-dot');
@@ -1751,7 +1763,8 @@
     if (!tbodyEl || !emptyEl) return;
 
     tbodyEl.replaceChildren();
-    if (activeDangKyRows.length === 0) {
+    const rows = getVisibleDangKyRows();
+    if (rows.length === 0) {
       emptyEl.hidden = false;
       emptyEl.textContent = isDangKyLoading
         ? 'Đang tải danh sách lớp học phần đã đăng ký...'
@@ -1761,7 +1774,7 @@
 
     emptyEl.hidden = true;
     const dkhpMap = getDangKyByClassCode();
-    activeDangKyRows.forEach((r, idx) => {
+    rows.forEach((r, idx) => {
       const tr = document.createElement('tr');
       tr.style.cursor = 'pointer';
 
@@ -2092,9 +2105,10 @@
         if (seq !== renderSeq) return rows;
         isDangKyLoading = false;
         activeDangKyRows = rows;
-        if (jumpSmartOnEmpty && rows.length > 0) {
-          const starts = rows.map((r) => r.startDate).filter(Boolean).sort();
-          const ends = rows.map((r) => r.endDate).filter(Boolean).sort();
+        const visibleRows = rows.filter((row) => !isDraftDangKyRow(row));
+        if (jumpSmartOnEmpty && visibleRows.length > 0) {
+          const starts = visibleRows.map((r) => r.startDate).filter(Boolean).sort();
+          const ends = visibleRows.map((r) => r.endDate).filter(Boolean).sort();
           const minStart = starts[0];
           const maxEnd = ends[ends.length - 1];
           const todayYmd = toLocalYmd(new Date());
@@ -2120,6 +2134,12 @@
         }
         return [];
       });
+
+    const markPopulated = () => {
+      if (seq !== renderSeq) return;
+      window.__tkbPopulated = true;
+      window.__scheduleBootCurtainCheck?.();
+    };
 
     const weekTask = fetchTkbWeek(sem, weekStart)
       .catch(async (err) => {
@@ -2151,6 +2171,7 @@
         isWeekLoading = false;
         weekLoadError = '';
         renderAll();
+        markPopulated();
         return payload;
       })
       .catch((err) => {
@@ -2158,14 +2179,12 @@
         isWeekLoading = false;
         weekLoadError = err?.message || 'Không thể kết nối tới cổng sinh viên.';
         renderAll();
+        markPopulated();
         return null;
       });
 
     await Promise.allSettled([dkTask, weekTask]);
-    if (seq === renderSeq) {
-      window.__tkbPopulated = true;
-      window.__scheduleBootCurtainCheck?.();
-    }
+    markPopulated();
   };
 
   const selectCalendarDate = (ymd) => {
@@ -2313,9 +2332,10 @@
       namHoc: searchParams?.get('namHoc') || activeSemester?.namHoc || String(deriveDefaultSemesterParams().namHoc),
       yearId: searchParams?.get('yearId') || activeSemester?.yearId || '47'
     };
-    const startDate = searchParams?.get('startDate') || data.startOfWeek || getWeekStartYmd(new Date());
+    const rawStartDate = searchParams?.get('startDate') || data.startOfWeek || getWeekStartYmd(new Date());
+    const normalizedStartDate = parseLocalYmd(rawStartDate);
+    const startDate = normalizedStartDate ? toLocalYmd(normalizedStartDate) : rawStartDate;
     const key = getWeekKey(sem, startDate);
-    if (weekInFlight.has(key)) return;
     weekCache.set(key, data);
     if (
       document.getElementById('cd-tkb-view') &&
@@ -2425,14 +2445,28 @@
     bindTkbEvents(customView);
     extractNativeSyllabusLinks();
 
-    // Seed from sessionStorage if present
+    // Seed from the in-memory / session cache so cached weeks paint immediately.
+    const seedWeekCache = (payload) => {
+      if (!payload || !Array.isArray(payload.tiets)) return;
+      const rawWk = payload._requestedStartDate || payload.startOfWeek;
+      const wkDt = parseLocalYmd(rawWk);
+      if (!wkDt) return;
+      weekCache.set(getWeekKey(activeSemester, toLocalYmd(wkDt)), payload);
+    };
+
+    seedWeekCache(window.__uitTkbCache);
     try {
       const cachedTodayRaw = sessionStorage.getItem('uit_tkb_cache');
-      if (cachedTodayRaw) {
-        const parsed = JSON.parse(cachedTodayRaw);
-        const wk = parsed?.startOfWeek || parsed?._requestedStartDate;
-        if (wk && Array.isArray(parsed?.tiets)) {
-          weekCache.set(getWeekKey(activeSemester, wk), parsed);
+      if (cachedTodayRaw) seedWeekCache(JSON.parse(cachedTodayRaw));
+
+      const cachedDangKyRaw = sessionStorage.getItem('uit_tkb_dang_ky_cache');
+      if (cachedDangKyRaw) {
+        const parsedDangKy = JSON.parse(cachedDangKyRaw);
+        if (
+          parsedDangKy?.key === getSemesterKey(activeSemester) &&
+          Array.isArray(parsedDangKy.rows)
+        ) {
+          dangKyCache.set(parsedDangKy.key, parsedDangKy.rows);
         }
       }
     } catch {}
