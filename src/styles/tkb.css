@@ -802,7 +802,7 @@ body.route-sinh-vien-tkb #main-content [role="tabpanel"][id$="-content-lich-tuan
 }
 
 .cd-tkb-event-card.is-ongoing {
-  box-shadow: 0 0 0 2px var(--dot-ongoing, #3fb950), 0 6px 18px rgba(16, 185, 129, 0.24);
+  box-shadow: 0 0 0 2px var(--col-accent, #58a6ff), 0 6px 18px var(--col-accent-soft, #58a6ff);
 }
 
 .cd-tkb-event-card.is-cancelled {
