@@ -717,7 +717,6 @@ body.route-sinh-vien-tkb #main-content [role="tabpanel"][id$="-content-lich-tuan
   border-radius: 50%;
   background-color: var(--col-danger);
   margin-left: -4px;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--col-danger) 24%, transparent);
 }
 
 .cd-tkb-now-badge {

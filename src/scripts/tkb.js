@@ -386,6 +386,8 @@
   const dangKyInFlight = new Map();
   const syllabusUrlByClass = new Map();
   const yearIdByNamHoc = new Map();
+  // Bump when the persisted dang-ky cache format or semester attribution changes.
+  const DANG_KY_CACHE_VERSION = 2;
 
   let activeTab = 'lich-tuan'; // 'lich-tuan' | 'dang-ky'
   let activeSemester = null;   // { hocKy, namHoc, yearId }
@@ -532,7 +534,10 @@
   // tiets can be recognised, but they are hidden from every TKB surface.
   const isDraftDangKyRow = (row) => normalizeText(row?.status) === 'draft';
   const isDraftTiet = (tiet) => normalizeText(tiet?.trangThai) === 'draft' || normalizeText(tiet?.status) === 'draft';
-  const getVisibleDangKyRows = () => activeDangKyRows.filter((row) => !isDraftDangKyRow(row));
+  const getVisibleDangKyRows = () => {
+    if (!activeSemester || dangKyRowsSemesterKey !== getSemesterKey(activeSemester)) return [];
+    return activeDangKyRows.filter((row) => !isDraftDangKyRow(row));
+  };
 
   const resolveSubjectColorKey = (code, subjectCode, dkhpMap = null) => {
     const cleanClass = cleanCode(code);
@@ -842,52 +847,79 @@
     if (!force && dangKyCache.has(key)) return dangKyCache.get(key);
     if (!force && dangKyInFlight.has(key)) return dangKyInFlight.get(key);
 
+    const requestedHocKy = String(sem?.hocKy || '').trim();
+    const requestedNamHoc = String(sem?.namHoc || '').trim();
+    const requestedYearId = String(sem?.yearId || '').trim();
+    const hasExplicitSemester = Boolean(requestedHocKy || requestedNamHoc || requestedYearId);
+
+    const readResponseSemester = (json) => {
+      if (!json || typeof json !== 'object') return null;
+      const hocKy = json.hocKy !== null && json.hocKy !== undefined ? String(json.hocKy).trim() : '';
+      const namHoc = json.namHoc !== null && json.namHoc !== undefined ? String(json.namHoc).trim() : '';
+      const yearId = json.yearId !== null && json.yearId !== undefined ? String(json.yearId).trim() : '';
+      if (!hocKy && !namHoc && !yearId) return null;
+      return { hocKy, namHoc, yearId };
+    };
+
+    const metaMatchesRequestedSemester = (meta) => {
+      if (!meta) return false;
+      if (meta.hocKy && requestedHocKy && meta.hocKy !== requestedHocKy) return false;
+      if (meta.yearId && requestedYearId) {
+        if (meta.yearId !== requestedYearId) return false;
+      } else if (meta.namHoc && requestedNamHoc && meta.namHoc !== requestedNamHoc) {
+        return false;
+      }
+      return true;
+    };
+
     const task = (async () => {
-      const requestRows = async (mode) => {
+      const requestRows = async ({ scoped }) => {
         const u = new URL('https://portal.uit.edu.vn/api/sinh-vien/tkb/dang-ky');
-        if (mode !== 'none') {
-          const hocKy = String(sem?.hocKy || '').trim();
-          const namHoc = String(sem?.namHoc || '').trim();
-          const yearId = mode === 'full' ? String(sem?.yearId || '').trim() : '';
-          if (hocKy) u.searchParams.set('hocKy', hocKy);
-          if (yearId) u.searchParams.set('yearId', yearId);
-          else if (namHoc) u.searchParams.set('namHoc', namHoc);
-        }
+        if (scoped && requestedHocKy) u.searchParams.set('hocKy', requestedHocKy);
+        if (scoped && requestedYearId) u.searchParams.set('yearId', requestedYearId);
+        else if (scoped && requestedNamHoc) u.searchParams.set('namHoc', requestedNamHoc);
         const res = await fetch(u.toString(), {
           method: 'GET',
           credentials: 'include',
           headers: { Accept: 'application/json' }
         });
         if (!res.ok) return null;
-        const json = await res.json();
-        return extractDangKyArray(json);
+        let json = null;
+        try {
+          json = await res.json();
+        } catch {}
+        return { rows: extractDangKyArray(json), meta: readResponseSemester(json) };
       };
 
-      let rawRows = await requestRows('full');
-      if (!rawRows || rawRows.length === 0) {
-        const noYearRows = await requestRows('no-year');
-        if (noYearRows && noYearRows.length > 0) rawRows = noYearRows;
+      const acceptRows = (result, { requireMeta }) => {
+        if (!result) return null;
+        if (result.meta && !metaMatchesRequestedSemester(result.meta)) return null;
+        if (requireMeta && !result.meta) return null;
+        return result.rows;
+      };
+
+      let rawRows = null;
+      if (hasExplicitSemester) {
+        // The native client scopes this request with hocKy + yearId, so a scoped
+        // response is authoritative even when it carries no semester metadata.
+        rawRows = acceptRows(await requestRows({ scoped: true }), { requireMeta: false });
       }
       if (!rawRows || rawRows.length === 0) {
-        const bareRows = await requestRows('none');
+        // A bare response may describe the portal's default semester instead of the
+        // requested one; only trust it when its metadata names that semester.
+        const bareRows = acceptRows(await requestRows({ scoped: false }), { requireMeta: true });
         if (bareRows && bareRows.length > 0) rawRows = bareRows;
       }
 
       const nativeMap = extractNativeDkhpTableMap();
-      let normalized = Array.isArray(rawRows)
+      const normalized = Array.isArray(rawRows)
         ? rawRows.map((r) => normalizeDangKyRow(r, nativeMap)).filter(Boolean)
         : [];
-
-      if (normalized.length === 0) {
-        triggerNativeDkhpTabFetch();
-        const domFallback = parseNativeDkhpRowsFallback();
-        if (domFallback.length > 0) normalized = domFallback;
-      }
 
       if (normalized.length > 0) {
         dangKyCache.set(key, normalized);
         try {
-          sessionStorage.setItem('uit_tkb_dang_ky_cache', JSON.stringify({ key, rows: normalized }));
+          sessionStorage.setItem('uit_tkb_dang_ky_cache', JSON.stringify({ v: DANG_KY_CACHE_VERSION, key, rows: normalized }));
         } catch {}
       }
 
@@ -1192,7 +1224,8 @@
     }
 
     // Fallback projection from activeDangKyRows for unfetched weeks
-    if (activeDangKyRows.length > 0) {
+    const rowsAreCurrent = Boolean(dangKyRowsSemesterKey) && dangKyRowsSemesterKey === getSemesterKey(activeSemester);
+    if (rowsAreCurrent && activeDangKyRows.length > 0) {
       const targetDt = parseLocalYmd(dateYmd);
       if (!targetDt) return [];
       const jsDay = targetDt.getDay();
@@ -2448,16 +2481,16 @@
     const paramYearId = searchParams?.get('yearId') || '';
     let namHoc = searchParams?.get('namHoc') || '';
     if (!namHoc) {
-      const targetYearId = paramYearId || responseYearId;
+      const targetYearId = responseYearId || paramYearId;
       if (targetYearId) {
         const yearMatch = availableYears.find((y) => resolveYearId(y.value) === targetYearId);
         if (yearMatch) namHoc = yearMatch.value;
       }
     }
     const sem = {
-      hocKy: paramHocKy || responseHocKy || activeSemester?.hocKy || '1',
+      hocKy: responseHocKy || paramHocKy || activeSemester?.hocKy || '1',
       namHoc: namHoc || activeSemester?.namHoc || String(deriveDefaultSemesterParams().namHoc),
-      yearId: paramYearId || responseYearId || activeSemester?.yearId || ''
+      yearId: responseYearId || paramYearId || activeSemester?.yearId || ''
     };
     const key = getSemesterKey(sem);
     const nativeMap = extractNativeDkhpTableMap();
@@ -2496,16 +2529,24 @@
       availableYears = nativeInfo.years;
     }
     extractNativeSyllabusLinks();
-    if (activeDangKyRows.length === 0) {
+    const activeKey = getSemesterKey(activeSemester);
+    const rowsAreCurrent = Boolean(dangKyRowsSemesterKey) && dangKyRowsSemesterKey === activeKey;
+    const nativeSemesterMatchesActive =
+      Boolean(activeSemester) &&
+      nativeInfo.hocKy === String(activeSemester.hocKy) &&
+      nativeInfo.namHoc === String(activeSemester.namHoc);
+    if (!isDangKyLoading && !rowsAreCurrent && activeDangKyRows.length === 0 && nativeSemesterMatchesActive) {
+      // Only scrape the native table when it is known to belong to the active
+      // semester; otherwise a lagging native render would leak old-semester rows.
       const fallbackRows = parseNativeDkhpRowsFallback();
       if (fallbackRows.length > 0) {
         activeDangKyRows = fallbackRows;
-        dangKyRowsSemesterKey = getSemesterKey(activeSemester);
+        dangKyRowsSemesterKey = activeKey;
         renderAll();
         return;
       }
     }
-    if (activeDangKyRows.length > 0) {
+    if (rowsAreCurrent && activeDangKyRows.length > 0) {
       const nativeMap = extractNativeDkhpTableMap();
       let enriched = false;
       activeDangKyRows.forEach((r) => {
@@ -2555,8 +2596,25 @@
     bindTkbEvents(customView);
     extractNativeSyllabusLinks();
 
-    // Seed from the in-memory / session cache so cached weeks paint immediately.
+    // Seed from the in-memory / session cache so cached weeks paint immediately,
+    // but only when the cached payload is known to belong to the selected semester.
+    const readCachedSemesterParams = () => {
+      if (window.__uitTkbSemesterParams) return window.__uitTkbSemesterParams;
+      try {
+        const raw = localStorage.getItem('uit_tkb_semester_params');
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    };
+    const cachedSemester = readCachedSemesterParams();
+    const cachedSemesterMatchesActive =
+      Boolean(cachedSemester) &&
+      String(cachedSemester.hocKy || '') === String(activeSemester?.hocKy || '') &&
+      String(cachedSemester.namHoc || '') === String(activeSemester?.namHoc || '');
+
     const seedWeekCache = (payload) => {
+      if (!cachedSemesterMatchesActive) return;
       if (!payload || !Array.isArray(payload.tiets)) return;
       const rawWk = payload._requestedStartDate || payload.startOfWeek;
       const wkDt = parseLocalYmd(rawWk);
@@ -2573,6 +2631,7 @@
       if (cachedDangKyRaw) {
         const parsedDangKy = JSON.parse(cachedDangKyRaw);
         if (
+          parsedDangKy?.v === DANG_KY_CACHE_VERSION &&
           parsedDangKy?.key === getSemesterKey(activeSemester) &&
           Array.isArray(parsedDangKy.rows)
         ) {

@@ -265,8 +265,12 @@
       return;
     }
 
+    // Fixed status toasts (e.g. pwd_status) are not the top status banner; they
+    // position themselves and must not affect the shell's banner offset.
     const banner = Array.from(document.body.children).find(
-      (el) => el instanceof HTMLElement && el.getAttribute('role') === 'status'
+      (el) => el instanceof HTMLElement
+        && el.getAttribute('role') === 'status'
+        && !el.classList.contains('fixed')
     );
 
     if (!banner || banner.hidden || banner.getAttribute('aria-hidden') === 'true') {
