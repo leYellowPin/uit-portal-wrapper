@@ -2,7 +2,7 @@
   if (window.__uitDrlModuleInitialized) return;
   window.__uitDrlModuleInitialized = true;
 
-  const SESSION_CACHE_KEY = 'uit_drl_html_cache_v1';
+  const SESSION_CACHE_KEY = 'uit_drl_html_cache_v2';
   const RETURN_ROUTE_KEY = 'uit_post_login_redirect';
   const CHEVRON_SVG =
     '<svg class="cd-drl-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" ' +
@@ -10,7 +10,9 @@
     '<path d="m9 18 6-6-6-6"></path></svg>';
 
   let isFetching = false;
-  let hasLoadedOnce = false;
+  let hasVisibleContent = false;
+  let isFilterBusy = false;
+  let optionsRequestId = 0;
 
   const isReloadNavigation = () => {
     try {
@@ -31,12 +33,20 @@
     return '';
   };
 
+  const isAuthErrorCode = (code) =>
+    ['MISSING_CREDENTIALS', 'MISMATCHED_CREDENTIALS', 'AUTH_FAILED'].includes(String(code || ''));
+
   const readCachedDrl = () => {
     try {
       const raw = sessionStorage.getItem(SESSION_CACHE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      return parsed && typeof parsed.html === 'string' ? parsed : null;
+      if (!parsed || typeof parsed.html !== 'string' || !parsed.html) return null;
+
+      const currentMssv = getCurrentProfileMssv();
+      if (currentMssv && parsed.mssv && currentMssv !== parsed.mssv) return null;
+
+      return parsed;
     } catch {
       return null;
     }
@@ -48,15 +58,22 @@
         SESSION_CACHE_KEY,
         JSON.stringify({
           html: payload.html || '',
-          fetchedAt: payload.fetchedAt || Date.now()
+          fetchedAt: payload.fetchedAt || Date.now(),
+          mssv: payload.mssv || getCurrentProfileMssv() || ''
         })
       );
     } catch {}
   };
 
+  const clearCachedDrl = () => {
+    try {
+      sessionStorage.removeItem(SESSION_CACHE_KEY);
+    } catch {}
+  };
+
   const sanitizeRawDrlHtml = (rawHtml) => {
-    // Escape raw "<Khoa/Phòng/Ban..." text from DRL HTML so DOMParser does not parse it as an element
-    return String(rawHtml || '').replace(/<(?=[A-ZÀ-Ỹ])/g, '<');
+    // Escape raw "<Khoa/Phòng/Ban..." text from DRL HTML so DOMParser does not parse it as an element.
+    return String(rawHtml || '').replace(/<(?=[A-ZÀ-Ỹ][^<>]{0,120}\/)/g, '&lt;');
   };
 
   const cleanLegacyMarkup = (root) => {
@@ -185,6 +202,23 @@
     }
   };
 
+  const enhanceFilterControls = (root) => {
+    const semesterSelect = root.querySelector('select[name="xemdiem_bangdiem"]');
+    if (!semesterSelect) return;
+
+    if (semesterSelect.options.length === 0) {
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = 'Không có bảng điểm';
+      semesterSelect.appendChild(placeholder);
+      semesterSelect.dataset.drlNoOptions = '1';
+      semesterSelect.disabled = true;
+    } else {
+      semesterSelect.dataset.drlNoOptions = '0';
+      semesterSelect.disabled = false;
+    }
+  };
+
   const renderDrlHtml = (containerEl, rawHtml) => {
     const parser = new DOMParser();
     const doc = parser.parseFromString(sanitizeRawDrlHtml(rawHtml), 'text/html');
@@ -207,6 +241,7 @@
     neutralizeLinks(fragment);
     normalizeSummaryParagraphs(fragment);
     convertFieldsetsToCollapsibles(fragment);
+    enhanceFilterControls(fragment);
 
     containerEl.replaceChildren(fragment);
   };
@@ -215,7 +250,7 @@
     renderDrlHtml
   };
 
-  const setViewState = ({ loading = false, error = '', missingCredentials = false, showContent = false }) => {
+  const setViewState = ({ loading = false, error = '', missingCredentials = false, reauth = false, showContent = false }) => {
     const loadingEl = document.getElementById('cd-drl-loading-panel');
     const errorEl = document.getElementById('cd-drl-error-panel');
     const errorTitleEl = document.getElementById('cd-drl-error-title');
@@ -232,9 +267,106 @@
         : 'Không thể tải dữ liệu điểm rèn luyện';
     }
     if (errorMsgEl && error) errorMsgEl.textContent = error;
-    if (reloginBtn) reloginBtn.hidden = !missingCredentials;
+    if (reloginBtn) reloginBtn.hidden = !(missingCredentials || reauth);
     if (retryBtn) retryBtn.hidden = missingCredentials;
     if (contentWrapEl) contentWrapEl.hidden = !showContent;
+  };
+
+  const hideErrorPanel = () => {
+    const errorEl = document.getElementById('cd-drl-error-panel');
+    if (errorEl) errorEl.hidden = true;
+  };
+
+  const setFilterNote = (message, kind = '') => {
+    const noteEl = document.getElementById('cd-drl-filter-note');
+    if (!noteEl) return;
+
+    noteEl.textContent = message || '';
+    noteEl.hidden = !message;
+    noteEl.classList.toggle('is-error', kind === 'error');
+    noteEl.classList.toggle('is-loading', kind === 'loading');
+    noteEl.classList.toggle('is-success', kind === 'success');
+  };
+
+  const setFilterBusy = (form, busy) => {
+    if (!form) return;
+
+    form.dataset.drlBusy = busy ? '1' : '0';
+    const controls = form.querySelectorAll('select, input[type="submit"], button');
+
+    if (busy) {
+      for (const control of controls) {
+        control.dataset.drlWasDisabled = control.disabled ? '1' : '0';
+        control.disabled = true;
+      }
+      return;
+    }
+
+    for (const control of controls) {
+      if (!Object.prototype.hasOwnProperty.call(control.dataset, 'drlWasDisabled')) continue;
+      control.disabled = control.dataset.drlWasDisabled === '1';
+      delete control.dataset.drlWasDisabled;
+    }
+
+    const semesterSelect = form.querySelector('select[name="xemdiem_bangdiem"]');
+    if (semesterSelect) {
+      semesterSelect.disabled =
+        semesterSelect.dataset.drlNoOptions === '1' || semesterSelect.options.length === 0;
+    }
+  };
+
+  const renderSemesterOptions = (options, preferredValue = '') => {
+    const select = document.querySelector('#cd-drl-content select[name="xemdiem_bangdiem"]');
+    if (!select) return;
+
+    const items = (Array.isArray(options) ? options : []).filter(
+      (option) => option && typeof option.value === 'string'
+    );
+    select.dataset.drlNoOptions = items.length === 0 ? '1' : '0';
+
+    select.replaceChildren(
+      ...items.map((option) => {
+        const optionEl = document.createElement('option');
+        optionEl.value = option.value;
+        optionEl.textContent = option.label || option.value || '—';
+        return optionEl;
+      })
+    );
+
+    if (items.length === 0) {
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = 'Không có bảng điểm';
+      select.appendChild(placeholder);
+      select.disabled = true;
+      return;
+    }
+
+    select.disabled = false;
+    select.value = items.some((option) => option.value === preferredValue)
+      ? preferredValue
+      : items[0].value;
+  };
+
+  const getFilterForm = () =>
+    document.querySelector('#cd-drl-content form#renluyensinhvien-xemdiem');
+
+  const downloadPdf = (payload) => {
+    const binary = window.atob(String(payload.pdfBase64 || ''));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = payload.fileName || 'diem-ren-luyen.pdf';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   };
 
   const renderHtmlIntoView = (payload) => {
@@ -253,8 +385,141 @@
         : 'Thông tin điểm rèn luyện theo từng học kỳ.';
     }
 
-    hasLoadedOnce = true;
+    hasVisibleContent = true;
+    window.__drlPopulated = true;
     setViewState({ showContent: true });
+    window.__scheduleBootCurtainCheck?.();
+  };
+
+  const handleFilterFailure = (result) => {
+    const message = result?.error || 'Không thể xử lý yêu cầu xem điểm.';
+    setFilterNote(message, 'error');
+
+    if (!isAuthErrorCode(result?.code)) return;
+
+    const missingCredentials = result.code === 'MISSING_CREDENTIALS';
+    setViewState({
+      error: message,
+      missingCredentials,
+      reauth: !missingCredentials,
+      showContent: hasVisibleContent
+    });
+  };
+
+  const handleFilterSubmit = async (event) => {
+    const form =
+      event.target instanceof Element
+        ? event.target.closest('form#renluyensinhvien-xemdiem')
+        : null;
+    if (!form) return;
+
+    event.preventDefault();
+    if (isFilterBusy) return;
+
+    if (!window.uitDrl || typeof window.uitDrl.submitFilters !== 'function') {
+      setFilterNote('API xem điểm Điểm rèn luyện chưa sẵn sàng.', 'error');
+      return;
+    }
+
+    const type = form.querySelector('select[name="xemdiem_loaibangdiem"]')?.value || '';
+    const semester = form.querySelector('select[name="xemdiem_bangdiem"]')?.value || '';
+    const action = event.submitter?.id === 'edit-pdf' ? 'pdf' : 'view';
+
+    isFilterBusy = true;
+    hideErrorPanel();
+    setFilterBusy(form, true);
+    setFilterNote(action === 'pdf' ? 'Đang tạo tệp PDF...' : 'Đang tải bảng điểm...', 'loading');
+
+    try {
+      const result = await window.uitDrl.submitFilters({
+        mssv: getCurrentProfileMssv(),
+        type,
+        semester,
+        action
+      });
+
+      if (!result || !result.ok) {
+        handleFilterFailure(result);
+        return;
+      }
+
+      if (action === 'pdf') {
+        downloadPdf(result);
+        setFilterNote('Đã tải tệp PDF.', 'success');
+        return;
+      }
+
+      writeCachedDrl(result);
+      renderHtmlIntoView(result);
+      setFilterNote('');
+    } catch (err) {
+      setFilterNote(err?.message || 'Không thể xử lý yêu cầu xem điểm.', 'error');
+    } finally {
+      isFilterBusy = false;
+      setFilterBusy(getFilterForm(), false);
+    }
+  };
+
+  const handleTypeChange = async (event) => {
+    const typeSelect =
+      event.target instanceof Element
+        ? event.target.closest('select[name="xemdiem_loaibangdiem"]')
+        : null;
+    if (!typeSelect) return;
+
+    const form = typeSelect.closest('form#renluyensinhvien-xemdiem');
+    if (!form || form.dataset.drlBusy === '1') return;
+
+    const type = typeSelect.value;
+    const semesterSelect = form.querySelector('select[name="xemdiem_bangdiem"]');
+    const previousOptions = semesterSelect
+      ? Array.from(semesterSelect.options).map((option) => ({
+          value: option.value,
+          label: option.textContent
+        }))
+      : [];
+    const previousValue = semesterSelect?.value || '';
+
+    if (semesterSelect) {
+      semesterSelect.replaceChildren();
+      semesterSelect.disabled = true;
+    }
+
+    const requestId = ++optionsRequestId;
+    hideErrorPanel();
+    setFilterBusy(form, true);
+    setFilterNote('Đang tải danh sách bảng điểm...', 'loading');
+
+    try {
+      if (!window.uitDrl || typeof window.uitDrl.fetchOptions !== 'function') {
+        throw new Error('API danh sách bảng điểm chưa sẵn sàng.');
+      }
+
+      const result = await window.uitDrl.fetchOptions({
+        mssv: getCurrentProfileMssv(),
+        type
+      });
+
+      if (requestId !== optionsRequestId) return;
+
+      if (!result || !result.ok) {
+        renderSemesterOptions(previousOptions, previousValue);
+        handleFilterFailure(result);
+        return;
+      }
+
+      renderSemesterOptions(result.options || [], previousValue);
+      setFilterNote('');
+    } catch (err) {
+      if (requestId === optionsRequestId) {
+        renderSemesterOptions(previousOptions, previousValue);
+        setFilterNote(err?.message || 'Không thể tải danh sách bảng điểm.', 'error');
+      }
+    } finally {
+      if (requestId === optionsRequestId) {
+        setFilterBusy(form, false);
+      }
+    }
   };
 
   const loadDrlData = async ({ force = false } = {}) => {
@@ -264,29 +529,51 @@
       return;
     }
 
+    const mssv = getCurrentProfileMssv();
     const cached = !force ? readCachedDrl() : null;
+
     if (cached && cached.html) {
       renderHtmlIntoView(cached);
-    } else {
+    } else if (!hasVisibleContent) {
       setViewState({ loading: true });
     }
 
     isFetching = true;
     try {
-      const mssv = getCurrentProfileMssv();
-      const result = await window.uitDrl.fetchPage({ mssv, force });
+      const result = await window.uitDrl.fetchPage({ mssv });
 
       if (result && result.ok && result.html) {
         writeCachedDrl(result);
         renderHtmlIntoView(result);
+        hideErrorPanel();
         return;
       }
 
-      if (!hasLoadedOnce) {
+      const message = result?.error || 'Không thể tải dữ liệu từ drl.uit.edu.vn.';
+      if (hasVisibleContent) {
+        setFilterNote(message, 'error');
+        if (isAuthErrorCode(result?.code)) {
+          const missingCredentials = result.code === 'MISSING_CREDENTIALS';
+          setViewState({
+            error: message,
+            missingCredentials,
+            reauth: !missingCredentials,
+            showContent: true
+          });
+        }
+      } else {
         setViewState({
-          error: result?.error || 'Không thể tải dữ liệu từ drl.uit.edu.vn.',
-          missingCredentials: result?.code === 'MISSING_CREDENTIALS'
+          error: message,
+          missingCredentials: result?.code === 'MISSING_CREDENTIALS',
+          reauth: result?.code === 'AUTH_FAILED' || result?.code === 'MISMATCHED_CREDENTIALS'
         });
+      }
+    } catch (err) {
+      const message = err?.message || 'Không thể tải dữ liệu từ drl.uit.edu.vn.';
+      if (hasVisibleContent) {
+        setFilterNote(message, 'error');
+      } else {
+        setViewState({ error: message });
       }
     } finally {
       isFetching = false;
@@ -304,15 +591,16 @@
     });
 
     document.getElementById('cd-drl-relogin-btn')?.addEventListener('click', () => {
+      clearCachedDrl();
       try {
         localStorage.setItem(RETURN_ROUTE_KEY, '/sinh-vien/diem-ren-luyen');
       } catch {}
       window.location.href = '/api/auth/logout';
     });
 
-    document.getElementById('cd-drl-content')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-    });
+    const contentEl = document.getElementById('cd-drl-content');
+    contentEl?.addEventListener('submit', handleFilterSubmit);
+    contentEl?.addEventListener('change', handleTypeChange);
   };
 
   window.__renderDrlView = () => {
@@ -331,7 +619,7 @@
 
     bindDrlEvents(customView);
 
-    if (isFreshMount || !hasLoadedOnce) {
+    if (isFreshMount || !hasVisibleContent) {
       loadDrlData({ force: isFreshMount && isReloadNavigation() });
     } else {
       window.__drlPopulated = true;

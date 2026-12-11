@@ -36,10 +36,6 @@ const { ipcRenderer, contextBridge } = require('electron');
       ipcRenderer.send('uit-drl:store-credentials', { username, password });
     };
 
-    document.addEventListener('input', (e) => {
-      if (e.target instanceof Element) captureSsoForm(e.target);
-    }, true);
-
     document.addEventListener('change', (e) => {
       if (e.target instanceof Element) captureSsoForm(e.target);
     }, true);
@@ -86,7 +82,9 @@ const { ipcRenderer, contextBridge } = require('electron');
     clear:        () => ipcRenderer.invoke('uit-theme:clear')
   });
   contextBridge.exposeInMainWorld('uitDrl', {
-    fetchPage: (options) => ipcRenderer.invoke('uit-drl:fetch-page', options)
+    fetchPage: (options) => ipcRenderer.invoke('uit-drl:fetch-page', options),
+    fetchOptions: (options) => ipcRenderer.invoke('uit-drl:fetch-options', options),
+    submitFilters: (options) => ipcRenderer.invoke('uit-drl:submit-filters', options)
   });
 
   const data = ipcRenderer.sendSync('uit:get-bootstrap-data', window.location.href);

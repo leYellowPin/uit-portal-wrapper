@@ -5,8 +5,15 @@ const fs = require('fs');
 const DRL_BASE_URL = 'https://drl.uit.edu.vn';
 const DRL_LOGIN_URL = `${DRL_BASE_URL}/`;
 const DRL_SCORE_URL = `${DRL_BASE_URL}/sinhvien/renluyensinhvien/diemrenluyen`;
+const DRL_AJAX_URL = `${DRL_BASE_URL}/system/ajax`;
+const DRL_SCORE_FORM_ID = 'renluyensinhvien-xemdiem';
+const DRL_VIEW_OP = 'Xem điểm';
+const DRL_PDF_OP = 'Xuất PDF';
 const SESSION_TTL_MS = 6 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 20000;
+
+let memoryCredentials = null;
+let memorySession = null;
 
 class CookieJar {
   constructor(initialCookieHeader = '') {
@@ -60,20 +67,13 @@ function getStorePath(filename) {
 
 function writeSecureJson(filename, payloadObj) {
   try {
+    if (!safeStorage.isEncryptionAvailable()) return false;
+
     const filePath = getStorePath(filename);
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     const raw = JSON.stringify(payloadObj);
-
-    if (safeStorage.isEncryptionAvailable()) {
-      const encrypted = safeStorage.encryptString(raw);
-      fs.writeFileSync(filePath, JSON.stringify({ enc: true, data: encrypted.toString('base64') }), 'utf8');
-    } else {
-      fs.writeFileSync(
-        filePath,
-        JSON.stringify({ enc: false, data: Buffer.from(raw, 'utf8').toString('base64') }),
-        'utf8'
-      );
-    }
+    const encrypted = safeStorage.encryptString(raw);
+    fs.writeFileSync(filePath, JSON.stringify({ enc: true, data: encrypted.toString('base64') }), 'utf8');
     return true;
   } catch (err) {
     console.error(`[UIT Wrapper] Failed to write ${filename}:`, err);
@@ -89,9 +89,14 @@ function readSecureJson(filename) {
     if (!wrapper || typeof wrapper.data !== 'string') return null;
 
     const buf = Buffer.from(wrapper.data, 'base64');
-    const jsonStr = wrapper.enc && safeStorage.isEncryptionAvailable()
-      ? safeStorage.decryptString(buf)
-      : buf.toString('utf8');
+    let jsonStr = null;
+    if (wrapper.enc) {
+      if (!safeStorage.isEncryptionAvailable()) return null;
+      jsonStr = safeStorage.decryptString(buf);
+    } else {
+      // Legacy fallback data written before encryption became mandatory.
+      jsonStr = buf.toString('utf8');
+    }
 
     return JSON.parse(jsonStr);
   } catch {
@@ -110,10 +115,17 @@ function saveCredentials(username, password) {
   const cleanUser = String(username || '').trim();
   const cleanPass = String(password || '');
   if (!cleanUser || !cleanPass) return false;
-  return writeSecureJson('uit-drl-creds.dat', { username: cleanUser, password: cleanPass });
+
+  memoryCredentials = { username: cleanUser, password: cleanPass };
+  if (!writeSecureJson('uit-drl-creds.dat', memoryCredentials)) {
+    console.warn('[UIT Wrapper] DRL credentials kept in memory only (safeStorage unavailable).');
+  }
+  return true;
 }
 
 function loadCredentials() {
+  if (memoryCredentials) return { ...memoryCredentials };
+
   const data = readSecureJson('uit-drl-creds.dat');
   if (!data?.username || !data?.password) return null;
   return {
@@ -122,19 +134,22 @@ function loadCredentials() {
   };
 }
 
-function saveSession(cookies) {
+function saveSession(cookies, username = '') {
   const cleanCookies = String(cookies || '').trim();
   if (!cleanCookies) return null;
+
   const session = {
     cookies: cleanCookies,
-    expiresAt: Date.now() + SESSION_TTL_MS
+    expiresAt: Date.now() + SESSION_TTL_MS,
+    username: String(username || '').trim()
   };
+  memorySession = session;
   writeSecureJson('uit-drl-session.dat', session);
   return session;
 }
 
 function loadSession() {
-  const data = readSecureJson('uit-drl-session.dat');
+  const data = memorySession || readSecureJson('uit-drl-session.dat');
   if (!data?.cookies || typeof data.expiresAt !== 'number') return null;
   if (Date.now() >= data.expiresAt) {
     clearSession();
@@ -142,36 +157,131 @@ function loadSession() {
   }
   return {
     cookies: String(data.cookies),
-    expiresAt: data.expiresAt
+    expiresAt: data.expiresAt,
+    username: String(data.username || '').trim()
   };
 }
 
 function clearSession() {
+  memorySession = null;
   deleteStoreFile('uit-drl-session.dat');
 }
 
 function clearAllAuthData() {
+  memoryCredentials = null;
+  memorySession = null;
   deleteStoreFile('uit-drl-creds.dat');
   deleteStoreFile('uit-drl-session.dat');
 }
 
 function decodeHtmlEntities(str) {
   return String(str || '')
-    .replace(/&/g, '&')
-    .replace(/"/g, '"')
-    .replace(/'/g, "'")
-    .replace(/</g, '<')
-    .replace(/>/g, '>');
+    .replace(/&#x([0-9a-f]+);/gi, (match, hex) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    })
+    .replace(/&#(\d+);/g, (match, dec) => {
+      const code = Number.parseInt(dec, 10);
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    })
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;/gi, "'")
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&');
+}
+
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function getTagAttr(tag, attrName) {
-  const regex = new RegExp(`\\b${attrName}=["']([^"']*)["']`, 'i');
+  const regex = new RegExp(`\\b${escapeRegExp(attrName)}=["']([^"']*)["']`, 'i');
   const match = String(tag || '').match(regex);
   return match ? decodeHtmlEntities(match[1]).trim() : '';
 }
 
 function hasBooleanAttr(tag, attrName) {
-  return new RegExp(`\\b${attrName}(?:=\\s*["']?${attrName}["']?)?\\b`, 'i').test(String(tag || ''));
+  const regex = new RegExp(
+    `(?:^|\\s)${escapeRegExp(attrName)}(?:\\s*=\\s*["']?[^"'>\\s]*["']?)?(?=\\s|/?>)`,
+    'i'
+  );
+  return regex.test(String(tag || ''));
+}
+
+function parseSelectTag(selectTag) {
+  const options = [];
+  let value = '';
+
+  for (const match of String(selectTag || '').matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/gi)) {
+    const optionValue = getTagAttr(match[1], 'value');
+    const label = decodeHtmlEntities(match[2].replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+    const selected = hasBooleanAttr(match[1], 'selected');
+    options.push({ value: optionValue, label, selected });
+    if (selected) value = optionValue;
+  }
+
+  if (!value && options.length > 0) value = options[0].value;
+
+  return {
+    options: options.map(({ value: optionValue, label }) => ({ value: optionValue, label })),
+    value
+  };
+}
+
+function parseDrlScoreForm(html) {
+  const text = String(html || '');
+  const formRegex = new RegExp(
+    `<form\\b[^>]*id=["']${escapeRegExp(DRL_SCORE_FORM_ID)}["'][^>]*>([\\s\\S]*?)<\\/form>`,
+    'i'
+  );
+  const formMatch = text.match(formRegex);
+  if (!formMatch) return null;
+
+  const body = formMatch[1];
+  const fields = new Map();
+
+  for (const inputTag of body.match(/<input\b[^>]*>/gi) || []) {
+    const type = (getTagAttr(inputTag, 'type') || 'text').toLowerCase();
+    if (['submit', 'button', 'reset', 'image', 'file'].includes(type)) continue;
+    if (hasBooleanAttr(inputTag, 'disabled')) continue;
+
+    const name = getTagAttr(inputTag, 'name');
+    if (!name) continue;
+
+    if (type === 'checkbox' || type === 'radio') {
+      if (!hasBooleanAttr(inputTag, 'checked')) continue;
+      fields.set(name, getTagAttr(inputTag, 'value') || 'on');
+    } else {
+      fields.set(name, getTagAttr(inputTag, 'value'));
+    }
+  }
+
+  const selects = {};
+  for (const selectTag of body.match(/<select\b[^>]*>[\s\S]*?<\/select>/gi) || []) {
+    const name = getTagAttr(selectTag, 'name');
+    if (!name) continue;
+
+    const parsed = parseSelectTag(selectTag);
+    selects[name] = parsed;
+    fields.set(name, parsed.value);
+  }
+
+  return {
+    fields,
+    typeOptions: selects.xemdiem_loaibangdiem?.options || [],
+    semesterOptions: selects.xemdiem_bangdiem?.options || [],
+    selectedType: selects.xemdiem_loaibangdiem?.value || '',
+    selectedSemester: selects.xemdiem_bangdiem?.value || ''
+  };
+}
+
+function parseSemesterOptionsFromHtml(html) {
+  const match = String(html || '').match(
+    /<select\b[^>]*name=["']xemdiem_bangdiem["'][^>]*>[\s\S]*?<\/select>/i
+  );
+  return match ? parseSelectTag(match[0]).options : [];
 }
 
 function parseLoginForm(html, pageUrl) {
@@ -322,33 +432,6 @@ async function fetchFollowWithJar(jar, url, init = {}, userAgent = '', maxRedire
   throw new Error('Quá nhiều chuyển hướng khi kết nối drl.uit.edu.vn.');
 }
 
-async function validateSession(cookies, userAgent = '') {
-  if (!cookies) return null;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
-  try {
-    const response = await fetch(DRL_SCORE_URL, {
-      method: 'GET',
-      headers: buildHeaders(userAgent, {
-        Cookie: cookies,
-        Referer: `${DRL_BASE_URL}/`
-      }),
-      redirect: 'manual',
-      signal: controller.signal
-    });
-
-    if (response.status !== 200) return null;
-    const html = await response.text();
-    if (isLoginPageHtml(html)) return null;
-    return html;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 async function loginDrl(username, password, userAgent = '') {
   const jar = new CookieJar();
 
@@ -403,15 +486,28 @@ async function loginDrl(username, password, userAgent = '') {
     throw new Error('drl.uit.edu.vn không trả về cookie phiên đăng nhập.');
   }
 
-  const verifiedHtml = await validateSession(cookies, userAgent);
-  if (!verifiedHtml) {
+  const { response: checkRes } = await fetchFollowWithJar(
+    jar,
+    DRL_SCORE_URL,
+    { method: 'GET', headers: { Referer: `${DRL_BASE_URL}/` } },
+    userAgent
+  );
+
+  if (checkRes.status !== 200) {
+    const err = new Error(`Không thể xác thực phiên làm việc trên drl.uit.edu.vn (HTTP ${checkRes.status}).`);
+    err.code = 'AUTH_FAILED';
+    throw err;
+  }
+
+  const verifiedHtml = await checkRes.text();
+  if (isLoginPageHtml(verifiedHtml)) {
     const err = new Error('Không thể xác thực phiên làm việc trên drl.uit.edu.vn.');
     err.code = 'AUTH_FAILED';
     throw err;
   }
 
   return {
-    cookies,
+    cookies: jar.toHeader() || cookies,
     html: verifiedHtml
   };
 }
@@ -438,50 +534,396 @@ async function syncCookiesToElectron(defaultSession, cookieHeader) {
   } catch {}
 }
 
-async function fetchDrlPageHtml(defaultSession, { force = false } = {}) {
-  const userAgent = defaultSession.getUserAgent?.() || '';
+function createMissingCredentialsError() {
+  const err = new Error(
+    'Ứng dụng chưa lưu thông tin đăng nhập từ phiên SSO. Đăng xuất và đăng nhập lại một lần để tự động đồng bộ Điểm rèn luyện.'
+  );
+  err.code = 'MISSING_CREDENTIALS';
+  return err;
+}
+
+function createMismatchedCredentialsError() {
+  const err = new Error(
+    'Thông tin đăng nhập DRL đã lưu không khớp với tài khoản đang đăng nhập. Đăng xuất và đăng nhập lại để đồng bộ.'
+  );
+  err.code = 'MISMATCHED_CREDENTIALS';
+  return err;
+}
+
+function isCredentialForMssv(creds, mssv) {
+  const cleanMssv = String(mssv || '').trim();
+  if (!/^\d{8}$/.test(cleanMssv)) return true;
+
+  const username = String(creds?.username || '').trim();
+  if (!/^\d{8}$/.test(username)) return true;
+
+  return username === cleanMssv;
+}
+
+async function fetchWithJar(jar, url, init, userAgent = '') {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    if (!force) {
-      const existingSession = loadSession();
-      if (existingSession) {
-        const html = await validateSession(existingSession.cookies, userAgent);
-        if (html) {
-          return {
-            ok: true,
-            html,
-            fetchedAt: Date.now()
-          };
-        }
-        clearSession();
-      }
-    } else {
+    const headers = new Headers(buildHeaders(userAgent, init.headers || {}));
+    const cookieHeader = jar.toHeader();
+    if (cookieHeader) headers.set('Cookie', cookieHeader);
+
+    const response = await fetch(url, { ...init, headers, signal: controller.signal });
+    jar.ingestResponse(response);
+    return response;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function persistDrlJar(defaultSession, jar, account) {
+  const cookies = jar.toHeader();
+  if (!cookies) return;
+
+  saveSession(cookies, account);
+  await syncCookiesToElectron(defaultSession, cookies);
+}
+
+async function openDrlSession(defaultSession, { mssv = '', reset = false } = {}) {
+  const userAgent = defaultSession.getUserAgent?.() || '';
+  if (reset) clearSession();
+
+  let existingSession = loadSession();
+  const storedCreds = loadCredentials();
+
+  if (storedCreds && !isCredentialForMssv(storedCreds, mssv)) {
+    throw createMismatchedCredentialsError();
+  }
+
+  if (existingSession && !isCredentialForMssv({ username: existingSession.username }, mssv)) {
+    clearSession();
+    existingSession = null;
+  }
+
+  if (existingSession) {
+    const sessionUser = existingSession.username;
+    if (storedCreds?.username && sessionUser && storedCreds.username !== sessionUser) {
       clearSession();
+    } else {
+      const jar = new CookieJar(existingSession.cookies);
+
+      try {
+        const { response } = await fetchFollowWithJar(
+          jar,
+          DRL_SCORE_URL,
+          { method: 'GET', headers: { Referer: `${DRL_BASE_URL}/` } },
+          userAgent
+        );
+
+        if (response.status === 200) {
+          const html = await response.text();
+          if (!isLoginPageHtml(html)) {
+            const cookies = jar.toHeader() || existingSession.cookies;
+            const account = sessionUser || storedCreds?.username || '';
+            saveSession(cookies, account);
+            await syncCookiesToElectron(defaultSession, cookies);
+            return { cookies, html, userAgent, account };
+          }
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          const timeoutErr = new Error('Hết thời gian kết nối drl.uit.edu.vn.');
+          timeoutErr.code = 'NETWORK_ERROR';
+          throw timeoutErr;
+        }
+        throw err;
+      }
     }
+  }
 
-    const creds = loadCredentials();
-    if (!creds) {
-      return {
-        ok: false,
-        code: 'MISSING_CREDENTIALS',
-        error: 'Ứng dụng chưa lưu thông tin đăng nhập từ phiên SSO. Đăng xuất và đăng nhập lại một lần để tự động đồng bộ Điểm rèn luyện.'
-      };
-    }
+  const creds = loadCredentials();
+  if (!creds) throw createMissingCredentialsError();
+  if (!isCredentialForMssv(creds, mssv)) throw createMismatchedCredentialsError();
 
-    const { cookies, html } = await loginDrl(creds.username, creds.password, userAgent);
-    saveSession(cookies);
-    await syncCookiesToElectron(defaultSession, cookies);
+  const { cookies, html } = await loginDrl(creds.username, creds.password, userAgent);
+  saveSession(cookies, creds.username);
+  await syncCookiesToElectron(defaultSession, cookies);
 
+  return { cookies, html, userAgent, account: creds.username };
+}
+
+async function fetchDrlPageHtml(defaultSession, { mssv = '', reset = false } = {}) {
+  try {
+    const session = await openDrlSession(defaultSession, { mssv, reset });
     return {
       ok: true,
-      html,
-      fetchedAt: Date.now()
+      html: session.html,
+      fetchedAt: Date.now(),
+      mssv: session.account
     };
   } catch (err) {
     return {
       ok: false,
       code: err.code || 'NETWORK_ERROR',
       error: err.message || 'Không thể tải dữ liệu từ drl.uit.edu.vn.'
+    };
+  }
+}
+
+async function requestDrlScore(defaultSession, { mssv, reset, type, semester, action }) {
+  let session = await openDrlSession(defaultSession, { mssv, reset });
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const form = parseDrlScoreForm(session.html);
+    if (!form) {
+      const err = new Error('Không tìm thấy biểu mẫu xem điểm trên drl.uit.edu.vn.');
+      err.code = 'FORM_NOT_FOUND';
+      throw err;
+    }
+
+    const jar = new CookieJar(session.cookies);
+    const body = new URLSearchParams();
+    for (const [key, value] of form.fields.entries()) body.append(key, value);
+    if (type) body.set('xemdiem_loaibangdiem', String(type));
+    body.set('xemdiem_bangdiem', String(semester || ''));
+    body.append('op', action === 'pdf' ? DRL_PDF_OP : DRL_VIEW_OP);
+
+    const requestInit = {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        Origin: DRL_BASE_URL,
+        Referer: DRL_SCORE_URL
+      },
+      body: body.toString()
+    };
+
+    let response;
+    if (action === 'pdf') {
+      // DRL answers the PDF export with a 302 whose body is the PDF itself.
+      // Following the redirect would replace the PDF with an HTML page.
+      response = await fetchWithJar(
+        jar,
+        DRL_SCORE_URL,
+        { ...requestInit, redirect: 'manual' },
+        session.userAgent
+      );
+    } else {
+      ({ response } = await fetchFollowWithJar(
+        jar,
+        DRL_SCORE_URL,
+        requestInit,
+        session.userAgent
+      ));
+    }
+
+    const buffer = Buffer.from(await response.arrayBuffer());
+    const htmlText = buffer.toString('utf8');
+
+    if (isLoginPageHtml(htmlText)) {
+      if (attempt === 0) {
+        clearSession();
+        session = await openDrlSession(defaultSession, { mssv, reset: true });
+        continue;
+      }
+
+      const err = new Error('Phiên đăng nhập drl.uit.edu.vn đã hết hạn.');
+      err.code = 'AUTH_FAILED';
+      throw err;
+    }
+
+    await persistDrlJar(defaultSession, jar, session.account);
+    return { response, buffer, htmlText, session };
+  }
+
+  const err = new Error('Phiên đăng nhập drl.uit.edu.vn đã hết hạn.');
+  err.code = 'AUTH_FAILED';
+  throw err;
+}
+
+function stripUtf8Bom(buffer) {
+  if (
+    buffer.length >= 3 &&
+    buffer[0] === 0xef &&
+    buffer[1] === 0xbb &&
+    buffer[2] === 0xbf
+  ) {
+    return buffer.subarray(3);
+  }
+  return buffer;
+}
+
+function buildPdfFileName({ type = '', semester = '', mssv = '' } = {}) {
+  const parts = ['diem-ren-luyen'];
+  if (mssv) parts.push(mssv);
+  if (type) parts.push(type);
+  if (semester) parts.push(semester);
+
+  const name = parts
+    .join('-')
+    .replace(/[^\w.-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+
+  return `${name || 'diem-ren-luyen'}.pdf`;
+}
+
+async function submitDrlFilters(defaultSession, { mssv = '', action = 'view', type = '', semester = '', reset = false } = {}) {
+  try {
+    const normalizedAction = action === 'pdf' ? 'pdf' : 'view';
+    const { response, buffer, htmlText, session } = await requestDrlScore(defaultSession, {
+      mssv,
+      reset,
+      type,
+      semester,
+      action: normalizedAction
+    });
+
+    if (normalizedAction === 'pdf') {
+      const pdfBuffer = stripUtf8Bom(buffer);
+      if (pdfBuffer.subarray(0, 5).toString('latin1') !== '%PDF-') {
+        const drupalError = extractDrupalError(htmlText);
+        const err = new Error(
+          drupalError || `drl.uit.edu.vn không trả về tệp PDF (HTTP ${response.status}).`
+        );
+        err.code = drupalError ? 'DRL_ERROR' : 'PDF_FAILED';
+        throw err;
+      }
+
+      return {
+        ok: true,
+        pdfBase64: pdfBuffer.toString('base64'),
+        fileName: buildPdfFileName({ type, semester, mssv: session.account }),
+        fetchedAt: Date.now(),
+        mssv: session.account
+      };
+    }
+
+    if (response.status !== 200) {
+      const err = new Error(`drl.uit.edu.vn phản hồi HTTP ${response.status}.`);
+      err.code = 'HTTP_ERROR';
+      throw err;
+    }
+
+    const drupalError = extractDrupalError(htmlText);
+    if (drupalError) {
+      const err = new Error(drupalError);
+      err.code = 'DRL_ERROR';
+      throw err;
+    }
+
+    if (!parseDrlScoreForm(htmlText)) {
+      const err = new Error('Không nhận được bảng điểm từ drl.uit.edu.vn.');
+      err.code = 'INVALID_RESPONSE';
+      throw err;
+    }
+
+    return {
+      ok: true,
+      html: htmlText,
+      fetchedAt: Date.now(),
+      mssv: session.account
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      code: err.code || 'NETWORK_ERROR',
+      error: err.message || 'Không thể xem điểm rèn luyện.'
+    };
+  }
+}
+
+async function requestDrlFilterOptions(defaultSession, { mssv = '', reset = false, type = '' } = {}) {
+  let session = await openDrlSession(defaultSession, { mssv, reset });
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const form = parseDrlScoreForm(session.html);
+    if (!form) {
+      const err = new Error('Không tìm thấy biểu mẫu xem điểm trên drl.uit.edu.vn.');
+      err.code = 'FORM_NOT_FOUND';
+      throw err;
+    }
+
+    const jar = new CookieJar(session.cookies);
+    const body = new URLSearchParams();
+    for (const [key, value] of form.fields.entries()) body.append(key, value);
+    body.set('xemdiem_loaibangdiem', String(type || ''));
+    body.append('_triggering_element_name', 'xemdiem_loaibangdiem');
+    body.append('_triggering_element_value', String(type || ''));
+
+    const response = await fetchWithJar(
+      jar,
+      DRL_AJAX_URL,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest',
+          accept: 'application/json, text/javascript, */*; q=0.01',
+          Origin: DRL_BASE_URL,
+          Referer: DRL_SCORE_URL
+        },
+        body: body.toString()
+      },
+      session.userAgent
+    );
+
+    const text = await response.text();
+
+    if (isLoginPageHtml(text)) {
+      if (attempt === 0) {
+        clearSession();
+        session = await openDrlSession(defaultSession, { mssv, reset: true });
+        continue;
+      }
+
+      const err = new Error('Phiên đăng nhập drl.uit.edu.vn đã hết hạn.');
+      err.code = 'AUTH_FAILED';
+      throw err;
+    }
+
+    if (response.status !== 200) {
+      const err = new Error(`drl.uit.edu.vn phản hồi HTTP ${response.status}.`);
+      err.code = 'HTTP_ERROR';
+      throw err;
+    }
+
+    let commands = null;
+    try {
+      commands = JSON.parse(text);
+    } catch {
+      const err = new Error('Phản hồi danh sách bảng điểm không hợp lệ.');
+      err.code = 'INVALID_RESPONSE';
+      throw err;
+    }
+
+    const insert = Array.isArray(commands)
+      ? commands.find(
+          (command) =>
+            command?.command === 'insert' &&
+            /xemdiem_bangdiem_div/.test(String(command.selector || ''))
+        )
+      : null;
+
+    await persistDrlJar(defaultSession, jar, session.account);
+
+    return {
+      ok: true,
+      options: insert ? parseSemesterOptionsFromHtml(insert.data) : [],
+      type: String(type || ''),
+      mssv: session.account
+    };
+  }
+
+  const err = new Error('Phiên đăng nhập drl.uit.edu.vn đã hết hạn.');
+  err.code = 'AUTH_FAILED';
+  throw err;
+}
+
+async function fetchDrlFilterOptions(defaultSession, options = {}) {
+  try {
+    return await requestDrlFilterOptions(defaultSession, options);
+  } catch (err) {
+    return {
+      ok: false,
+      code: err.code || 'NETWORK_ERROR',
+      error: err.message || 'Không thể tải danh sách bảng điểm.'
     };
   }
 }
@@ -557,8 +999,35 @@ function registerDrlService(defaultSession, isAuthorizedSender) {
     }
     return fetchDrlPageHtml(defaultSession, options || {});
   });
+
+  ipcMain.handle('uit-drl:fetch-options', async (event, options) => {
+    if (!isAuthorizedSender(event)) {
+      return { ok: false, code: 'UNAUTHORIZED', error: 'Unauthorized sender' };
+    }
+    return fetchDrlFilterOptions(defaultSession, options || {});
+  });
+
+  ipcMain.handle('uit-drl:submit-filters', async (event, options) => {
+    if (!isAuthorizedSender(event)) {
+      return { ok: false, code: 'UNAUTHORIZED', error: 'Unauthorized sender' };
+    }
+    return submitDrlFilters(defaultSession, options || {});
+  });
 }
 
 module.exports = {
   registerDrlService
 };
+
+if (process.env.UIT_DRL_TEST === '1') {
+  module.exports.__test = {
+    fetchDrlPageHtml,
+    fetchDrlFilterOptions,
+    submitDrlFilters,
+    parseDrlScoreForm,
+    parseSemesterOptionsFromHtml,
+    loadCredentials,
+    loadSession,
+    clearAllAuthData
+  };
+}
