@@ -2,6 +2,7 @@ const { app, BrowserWindow, session, ipcMain, dialog, protocol, Tray, Menu } = r
 const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const { registerDrlService } = require('./services/drl-service');
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -718,6 +719,9 @@ const ASSETS = {
   shellJs: readAssetFromCandidates(['scripts/shell.js', 'src/scripts/shell.js', 'shell.js']),
   trangChuJs: readAsset('scripts/trang-chu.js'),
   tkbJs: readAsset('scripts/tkb.js'),
+  diemRenLuyenHtml: readAsset('layouts/diem-ren-luyen.html'),
+  diemRenLuyenCss: readAsset('styles/diem-ren-luyen.css'),
+  diemRenLuyenJs: readAsset('scripts/diem-ren-luyen.js'),
   subjectColors: readSubjectColorConfig(),
   searchItems: readJsonAsset('config/search-items.json', { items: [], excludeTitles: [] }),
   configModalHtml: readAsset('layouts/config-modal.html'),
@@ -982,6 +986,7 @@ const PORTAL_COMBINED_CSS = [
   ASSETS.trangChuCss,
   ASSETS.hoSoCss,
   ASSETS.tkbCss,
+  ASSETS.diemRenLuyenCss,
   ASSETS.configModalCss,
   ASSETS.gradeLootboxCss,
   ASSETS.lootboxLensCss
@@ -1655,8 +1660,11 @@ function allowCustomThemeProtocolInCsp(policy) {
     const regex = new RegExp(`(${dir}\\b[^;]*)`, 'i');
     if (regex.test(updated)) {
       updated = updated.replace(regex, (match) => {
-        if (/\buit-theme:/i.test(match)) return match;
-        return `${match} uit-theme:`;
+        let next = /\buit-theme:/i.test(match) ? match : `${match} uit-theme:`;
+        if (dir === 'img-src' && !/drl\.uit\.edu\.vn/i.test(next)) {
+          next = `${next} https://drl.uit.edu.vn`;
+        }
+        return next;
       });
     }
   }
@@ -1724,6 +1732,7 @@ function injectCustomUI(webContents) {
       if (!window.__UIT_SHELL_HTML__)        { window.__UIT_SHELL_HTML__ = ${JSON.stringify(ASSETS.shellHtml)}; }
       if (!window.__UIT_TRANG_CHU_HTML__)    { window.__UIT_TRANG_CHU_HTML__ = ${JSON.stringify(ASSETS.trangChuHtml)}; }
       if (!window.__UIT_TKB_HTML__)          { window.__UIT_TKB_HTML__ = ${JSON.stringify(ASSETS.tkbHtml)}; }
+      if (!window.__UIT_DIEM_REN_LUYEN_HTML__) { window.__UIT_DIEM_REN_LUYEN_HTML__ = ${JSON.stringify(ASSETS.diemRenLuyenHtml)}; }
       if (!window.__UIT_BRAND__)             { window.__UIT_BRAND__ = ${JSON.stringify(BRAND_WHITE_BASE64)}; }
       if (!window.__UIT_APP_VERSION__)       { window.__UIT_APP_VERSION__ = ${JSON.stringify(appVersion)}; }
       if (!window.__UIT_SEARCH_ITEMS__)      { window.__UIT_SEARCH_ITEMS__ = ${JSON.stringify(ASSETS.searchItems)}; }
@@ -1738,6 +1747,7 @@ function injectCustomUI(webContents) {
         ${ASSETS.shellJs}
         ${ASSETS.trangChuJs}
         ${ASSETS.tkbJs}
+        ${ASSETS.diemRenLuyenJs}
       } else if (window.__updateCustomRouteState) {
         window.__updateCustomRouteState();
       }
@@ -1895,10 +1905,6 @@ function createWindow() {
     }
   };
 
-  session.defaultSession.webRequest.onBeforeRequest(
-    { urls: ['*://uma.uit.edu.vn/*', '*://*.uma.uit.edu.vn/*'] },
-    (details, callback) => callback({ cancel: true })
-  );
 
   session.defaultSession.webRequest.onHeadersReceived(
     { urls: ['*://portal.uit.edu.vn/*'] },
@@ -2086,6 +2092,7 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(() => {
     registerThemeAssetProtocol();
+    registerDrlService(session.defaultSession, isAuthorizedMainSender);
     createWindow();
     capturePollTimer = setInterval(async () => {
       const capturing = await checkWindowsCaptureActive();

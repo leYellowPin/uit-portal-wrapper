@@ -670,14 +670,16 @@ iframe[src*="uma.uit.edu.vn"],
   pointer-events: none !important;
 }
 
-/* Toggle between custom views (/trang-chu, /sinh-vien/tkb) and native React subpages */
+/* Toggle between custom views (/trang-chu, /sinh-vien/tkb, /sinh-vien/diem-ren-luyen) and native React subpages */
 body.is-trang-chu main#main-content,
-body.is-tkb main#main-content {
+body.is-tkb main#main-content,
+body.is-drl main#main-content {
   display: none !important;
 }
 
 body:not(.is-trang-chu) #cd-trang-chu-view,
-body:not(.is-tkb) #cd-tkb-view {
+body:not(.is-tkb) #cd-tkb-view,
+body:not(.is-drl) #cd-drl-view {
   display: none !important;
 }
 
@@ -1129,7 +1131,8 @@ body.with-custom-shell.route-sinh-vien-hoc-bong:not(.is-trang-chu) > div:not(#cd
 /* Route transition loader for uncached /sinh-vien/ho-so navigation */
 body.cd-route-loading main#main-content,
 body.cd-route-loading #cd-trang-chu-view,
-body.cd-route-loading #cd-tkb-view {
+body.cd-route-loading #cd-tkb-view,
+body.cd-route-loading #cd-drl-view {
   display: none !important;
 }
 

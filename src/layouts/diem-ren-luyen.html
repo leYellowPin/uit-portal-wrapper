@@ -1,0 +1,45 @@
+<div class="cd-drl-shell w-full space-y-4">
+  <header class="cd-drl-header mb-3 space-y-1">
+    <nav class="cd-drl-breadcrumb flex items-center text-xs text-muted-foreground" aria-label="Breadcrumb">
+      <span class="flex items-center">
+        <a class="hover:text-foreground transition-colors" href="/sinh-vien">Cổng Sinh viên</a>
+      </span>
+      <span class="flex items-center">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right mx-1 h-3 w-3" aria-hidden="true">
+          <path d="m9 18 6-6-6-6"></path>
+        </svg>
+        <span aria-current="page" class="text-foreground">Điểm rèn luyện</span>
+      </span>
+    </nav>
+
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+      <div class="min-w-0 flex-1 space-y-1">
+        <h1 class="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Điểm rèn luyện</h1>
+        <p id="cd-drl-subtitle" class="text-sm leading-relaxed text-muted-foreground">Thông tin điểm rèn luyện theo từng học kỳ.</p>
+      </div>
+    </div>
+  </header>
+
+  <section id="cd-drl-loading-panel" class="cd-drl-state-panel" hidden>
+    <div class="cd-drl-spinner" aria-hidden="true"></div>
+    <p class="cd-drl-state-title">Đang đồng bộ điểm rèn luyện...</p>
+    <p class="cd-drl-state-desc">Đang kết nối và tải dữ liệu từ drl.uit.edu.vn</p>
+  </section>
+
+  <section id="cd-drl-error-panel" class="cd-drl-state-panel is-error" hidden>
+    <p id="cd-drl-error-title" class="cd-drl-state-title">Không thể tải dữ liệu điểm rèn luyện</p>
+    <p id="cd-drl-error-message" class="cd-drl-state-desc"></p>
+    <div class="cd-drl-state-actions">
+      <button type="button" id="cd-drl-relogin-btn" class="cd-drl-btn cd-drl-btn-primary" hidden>
+        Đăng xuất để đồng bộ phiên
+      </button>
+      <button type="button" id="cd-drl-retry-btn" class="cd-drl-btn cd-drl-btn-primary">
+        Thử lại
+      </button>
+    </div>
+  </section>
+
+  <section id="cd-drl-content-wrap" class="cd-drl-content-wrap" hidden>
+    <div id="cd-drl-content" class="cd-drl-body"></div>
+  </section>
+</div>

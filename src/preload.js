@@ -4,6 +4,60 @@ const { ipcRenderer, contextBridge } = require('electron');
   const protocol = window.location.protocol;
   if (protocol !== 'http:' && protocol !== 'https:') return;
 
+  // Capture credentials on UIT SSO login page (Keycloak #kc-form-login or CAS)
+  if (window.location.hostname.toLowerCase() === 'sso.uit.edu.vn') {
+    let lastCapturedKey = '';
+
+    const captureSsoForm = (root = document) => {
+      const scope =
+        (root instanceof Element && root.closest('#kc-form-login, form')) ||
+        document.getElementById('kc-form-login') ||
+        root;
+
+      const passInput = scope.querySelector('input[type="password"]');
+      if (!passInput || !passInput.value) return;
+
+      const form = passInput.form || scope;
+      const userInput =
+        form.querySelector('input[name="username"]') ||
+        form.querySelector('input[name="name"]') ||
+        form.querySelector('#username') ||
+        Array.from(form.querySelectorAll('input[type="text"], input[type="email"], input:not([type])'))
+          .find((el) => el !== passInput && !el.hidden && el.offsetParent !== null);
+
+      const username = String(userInput?.value || '').trim();
+      const password = String(passInput.value || '');
+      if (!username || !password) return;
+
+      const key = `${username}\n${password}`;
+      if (key === lastCapturedKey) return;
+      lastCapturedKey = key;
+
+      ipcRenderer.send('uit-drl:store-credentials', { username, password });
+    };
+
+    document.addEventListener('input', (e) => {
+      if (e.target instanceof Element) captureSsoForm(e.target);
+    }, true);
+
+    document.addEventListener('change', (e) => {
+      if (e.target instanceof Element) captureSsoForm(e.target);
+    }, true);
+
+    document.addEventListener('submit', (e) => {
+      if (e.target instanceof Element) captureSsoForm(e.target);
+    }, true);
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target instanceof Element ? e.target.closest('button, input[type="submit"]') : null;
+      if (btn) captureSsoForm(btn.form || document);
+    }, true);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') captureSsoForm(document);
+    }, true);
+  }
+
   contextBridge.exposeInMainWorld('uitConfig', {
     getState:     () => ipcRenderer.invoke('uit-config:get-state'),
     update:       (patch) => ipcRenderer.invoke('uit-config:update', patch),
@@ -30,6 +84,9 @@ const { ipcRenderer, contextBridge } = require('electron');
     setEnabled:   (enabled) => ipcRenderer.invoke('uit-theme:set-enabled', Boolean(enabled)),
     reload:       () => ipcRenderer.invoke('uit-theme:reload'),
     clear:        () => ipcRenderer.invoke('uit-theme:clear')
+  });
+  contextBridge.exposeInMainWorld('uitDrl', {
+    fetchPage: (options) => ipcRenderer.invoke('uit-drl:fetch-page', options)
   });
 
   const data = ipcRenderer.sendSync('uit:get-bootstrap-data', window.location.href);

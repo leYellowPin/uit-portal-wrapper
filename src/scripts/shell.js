@@ -87,6 +87,9 @@
     } else if (normalizePath(pathname) === '/sinh-vien/tkb') {
       const tkbViewEl = document.getElementById('cd-tkb-view');
       if (!window.__tkbPopulated || !tkbViewEl) return false;
+    } else if (normalizePath(pathname) === '/sinh-vien/diem-ren-luyen') {
+      const drlViewEl = document.getElementById('cd-drl-view');
+      if (!window.__drlPopulated || !drlViewEl) return false;
     } else {
       const mainContent = document.querySelector('main#main-content') || document.querySelector('main');
       if (!mainContent || mainContent.textContent.trim().length === 0) return false;
@@ -1830,6 +1833,7 @@
     const normalizedPath = normalizePath(currentPath);
     const isTrangChu = isPortalHost && normalizedPath === '/trang-chu';
     const isTkb = isPortalHost && normalizedPath === '/sinh-vien/tkb';
+    const isDrl = isPortalHost && normalizedPath === '/sinh-vien/diem-ren-luyen';
 
     document.documentElement?.classList.toggle('uit-custom-shell', !excluded);
     mountTitlebar();
@@ -1844,7 +1848,7 @@
       document.documentElement?.removeAttribute('data-theme');
       document.getElementById('cd-custom-theme-style')?.remove();
       if (sidebar) sidebar.style.display = 'none';
-      document.body.classList.remove('with-custom-shell', 'is-trang-chu', 'is-tkb', 'cd-sidebar-hidden');
+      document.body.classList.remove('with-custom-shell', 'is-trang-chu', 'is-tkb', 'is-drl', 'cd-sidebar-hidden');
       document.body.style.removeProperty('--cd-status-banner-height');
       Array.from(document.body.classList).forEach(cls => {
         if (cls.startsWith('route-')) document.body.classList.remove(cls);
@@ -1855,6 +1859,7 @@
       document.body.classList.add('with-custom-shell');
       document.body.classList.toggle('is-trang-chu', isTrangChu);
       document.body.classList.toggle('is-tkb', isTkb);
+      document.body.classList.toggle('is-drl', isDrl);
       syncShellToggles();
       updateSidebarVersionDisplay();
       updateFirstYearNavState();
@@ -1884,6 +1889,10 @@
 
       if (isTkb && window.__renderTkbView) {
         window.__renderTkbView();
+      }
+
+      if (isDrl && window.__renderDrlView) {
+        window.__renderDrlView();
       }
     }
 
@@ -1921,6 +1930,7 @@
     const normalizedPath = normalizePath(currentPath);
     const isTrangChu = isPortalHost && normalizedPath === '/trang-chu';
     const isTkb = isPortalHost && normalizedPath === '/sinh-vien/tkb';
+    const isDrl = isPortalHost && normalizedPath === '/sinh-vien/diem-ren-luyen';
 
     if (document.documentElement) {
       document.documentElement.classList.toggle('uit-custom-shell', !excluded);
@@ -1944,6 +1954,9 @@
       if (isTkb && !document.body.classList.contains('is-tkb')) {
         document.body.classList.add('is-tkb');
       }
+      if (isDrl && !document.body.classList.contains('is-drl')) {
+        document.body.classList.add('is-drl');
+      }
       const expectedSlug = currentPath.replace(/^\/|\/$/g, '').replace(/\//g, '-') || 'trang-chu';
       const expectedRouteClass = `route-${expectedSlug}`;
       if (!document.body.classList.contains(expectedRouteClass)) {
@@ -1960,6 +1973,9 @@
       }
       if (isTkb && !document.getElementById('cd-tkb-view') && window.__renderTkbView) {
         window.__renderTkbView();
+      }
+      if (isDrl && !document.getElementById('cd-drl-view') && window.__renderDrlView) {
+        window.__renderDrlView();
       }
       updateFirstYearNavState();
       syncShellToggles();
