@@ -493,13 +493,27 @@
     overlay.style.top = `${Math.max(0, Math.round(filtersBottom ? filtersBottom + 12 : 0))}px`;
   };
 
+  const setListContentDisabled = (disabled) => {
+    const contentEl = document.getElementById('cd-drl-content');
+    if (!contentEl) return;
+
+    const parts = contentEl.querySelectorAll(
+      '.cd-drl-accordion-root, .cd-drl-grand-total, .cd-drl-messages'
+    );
+    for (const part of parts) {
+      part.toggleAttribute('inert', disabled);
+    }
+
+    contentEl.setAttribute('aria-busy', disabled ? 'true' : 'false');
+  };
+
   const setListOverlay = ({ loading = false, error = '', empty = '', title = '', desc = '' } = {}) => {
     const overlay = document.getElementById('cd-drl-list-overlay');
     if (!overlay) return;
 
     const titleEl = document.getElementById('cd-drl-list-overlay-title');
     const descEl = document.getElementById('cd-drl-list-overlay-desc');
-    const message = String(desc || error || empty || '').trim();
+    const message = String(loading ? '' : desc || error || empty || '').trim();
     const titleText =
       String(title || '').trim() ||
       (error
@@ -514,6 +528,7 @@
       overlay.hidden = true;
       overlay.classList.remove('is-loading', 'is-error', 'is-empty');
       overlay.setAttribute('aria-busy', 'false');
+      setListContentDisabled(false);
       return;
     }
 
@@ -524,6 +539,7 @@
     overlay.setAttribute('role', error ? 'alert' : 'status');
     overlay.setAttribute('aria-live', error ? 'assertive' : 'polite');
     overlay.setAttribute('aria-busy', loading ? 'true' : 'false');
+    setListContentDisabled(true);
 
     if (titleEl) titleEl.textContent = titleText;
     if (descEl) {
@@ -721,10 +737,7 @@
     setFilterBusy(filterForm, true);
     setListOverlay({
       loading: true,
-      title: isPdf ? 'Đang tạo tệp PDF...' : 'Đang tải bảng điểm...',
-      desc: isPdf
-        ? 'Đang chuẩn bị tệp PDF từ drl.uit.edu.vn.'
-        : 'Đang lấy dữ liệu điểm rèn luyện từ drl.uit.edu.vn.'
+      title: isPdf ? 'Đang tạo tệp PDF...' : 'Đang tải bảng điểm...'
     });
 
     try {
@@ -810,8 +823,7 @@
     setFilterBusy(form, true);
     setListOverlay({
       loading: true,
-      title: 'Đang tải danh sách bảng điểm...',
-      desc: 'Đang lấy danh sách học kỳ từ drl.uit.edu.vn.'
+      title: 'Đang tải danh sách bảng điểm...'
     });
 
     try {
@@ -897,8 +909,7 @@
     if (force && hasVisibleContent) {
       setListOverlay({
         loading: true,
-        title: 'Đang làm mới bảng điểm...',
-        desc: 'Đang lấy dữ liệu điểm rèn luyện từ drl.uit.edu.vn.'
+        title: 'Đang làm mới bảng điểm...'
       });
     }
 
