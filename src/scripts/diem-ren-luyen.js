@@ -3,7 +3,12 @@
   window.__uitDrlModuleInitialized = true;
 
   const SESSION_CACHE_KEY = 'uit_drl_html_cache_v2';
+  const LEGACY_SESSION_CACHE_KEY = 'uit_drl_html_cache_v1';
   const RETURN_ROUTE_KEY = 'uit_post_login_redirect';
+  const CACHE_TTL_MS = 5 * 60 * 1000;
+  const RETURN_ROUTE_TTL_MS = 10 * 60 * 1000;
+  const DRL_ASSET_BASE = 'https://drl.uit.edu.vn';
+  const DRL_ROUTE = '/sinh-vien/diem-ren-luyen';
   const CHEVRON_SVG =
     '<svg class="cd-drl-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" ' +
     'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -13,6 +18,44 @@
   let hasVisibleContent = false;
   let isFilterBusy = false;
   let optionsRequestId = 0;
+  let filterNoteTimer = 0;
+  let lastFetchedAt = 0;
+
+  const normalizeRoutePath = (path) => String(path || '').replace(/\/+$/, '') || '/';
+
+  const isAuthPath = (path) =>
+    path.startsWith('/login') || path.startsWith('/api/auth') || path.startsWith('/sso');
+
+  const setReturnRoute = (route) => {
+    try {
+      sessionStorage.setItem(
+        RETURN_ROUTE_KEY,
+        JSON.stringify({ route, expiresAt: Date.now() + RETURN_ROUTE_TTL_MS })
+      );
+    } catch {}
+  };
+
+  const consumeReturnRoute = () => {
+    try {
+      const raw = sessionStorage.getItem(RETURN_ROUTE_KEY);
+      if (!raw) return '';
+      sessionStorage.removeItem(RETURN_ROUTE_KEY);
+
+      const parsed = JSON.parse(raw);
+      if (
+        !parsed ||
+        typeof parsed.route !== 'string' ||
+        !Number.isFinite(Number(parsed.expiresAt)) ||
+        Date.now() > Number(parsed.expiresAt)
+      ) {
+        return '';
+      }
+
+      return parsed.route;
+    } catch {
+      return '';
+    }
+  };
 
   const isReloadNavigation = () => {
     try {
@@ -44,7 +87,13 @@
       if (!parsed || typeof parsed.html !== 'string' || !parsed.html) return null;
 
       const currentMssv = getCurrentProfileMssv();
-      if (currentMssv && parsed.mssv && currentMssv !== parsed.mssv) return null;
+      if (!currentMssv || !parsed.mssv || currentMssv !== parsed.mssv) return null;
+
+      const fetchedAt = Number(parsed.fetchedAt);
+      if (!Number.isFinite(fetchedAt) || Date.now() - fetchedAt > CACHE_TTL_MS) {
+        sessionStorage.removeItem(SESSION_CACHE_KEY);
+        return null;
+      }
 
       return parsed;
     } catch {
@@ -68,6 +117,7 @@
   const clearCachedDrl = () => {
     try {
       sessionStorage.removeItem(SESSION_CACHE_KEY);
+      sessionStorage.removeItem(LEGACY_SESSION_CACHE_KEY);
     } catch {}
   };
 
@@ -78,21 +128,129 @@
 
   const cleanLegacyMarkup = (root) => {
     root
-      .querySelectorAll('script, style, link, iframe, object, embed, meta, br, input[type="hidden"], #user-login-form, #search-block-form')
+      .querySelectorAll('base, area, script, style, link, iframe, object, embed, meta, br, input[type="hidden"], #user-login-form, #search-block-form')
       .forEach((el) => el.remove());
+
+    root.querySelectorAll('.messages').forEach((el) => el.classList.add('cd-drl-messages'));
+
+    // Keep the score filter form (its submission is intercepted) but make it inert.
+    // Unwrap any other form so imported markup cannot navigate the wrapper window.
+    for (const form of Array.from(root.querySelectorAll('form'))) {
+      const isFilterForm = Boolean(
+        form.querySelector('[name="xemdiem_loaibangdiem"], [name="xemdiem_bangdiem"]')
+      );
+
+      if (isFilterForm) {
+        form.removeAttribute('action');
+        form.removeAttribute('method');
+        form.removeAttribute('target');
+        form.setAttribute('autocomplete', 'off');
+        form.setAttribute('data-drl-filter-form', '1');
+        continue;
+      }
+
+      const replacement = document.createElement('div');
+      while (form.firstChild) replacement.appendChild(form.firstChild);
+      form.replaceWith(replacement);
+    }
 
     root.querySelectorAll('*').forEach((el) => {
       for (const attr of Array.from(el.attributes)) {
         const name = attr.name.toLowerCase();
-        if (name.startsWith('on') || ['bgcolor', 'border', 'cellpadding', 'cellspacing'].includes(name)) {
+        if (
+          name.startsWith('on') ||
+          [
+            'bgcolor',
+            'border',
+            'cellpadding',
+            'cellspacing',
+            'target',
+            'formaction',
+            'action',
+            'ping',
+            'srcdoc',
+            'srcset'
+          ].includes(name)
+        ) {
           el.removeAttribute(attr.name);
         }
+      }
+
+      const styleValue = el.getAttribute('style');
+      if (styleValue && /url\s*\(|expression\s*\(|@import|javascript\s*:/i.test(styleValue)) {
+        el.removeAttribute('style');
       }
 
       if (el.tagName === 'TABLE') {
         el.removeAttribute('width');
         el.style.removeProperty('width');
       }
+    });
+  };
+
+  const rewriteResourceUrls = (root) => {
+    const rewriteSrc = (el, attr) => {
+      const raw = el.getAttribute(attr);
+      if (!raw) return;
+
+      try {
+        const url = new URL(raw, DRL_ASSET_BASE);
+        if (url.protocol === 'http:' && url.hostname === 'drl.uit.edu.vn') {
+          url.protocol = 'https:';
+        }
+        if (url.protocol !== 'https:') {
+          el.removeAttribute(attr);
+          return;
+        }
+        el.setAttribute(attr, url.href);
+      } catch {
+        el.removeAttribute(attr);
+      }
+    };
+
+    root
+      .querySelectorAll('img[src], source[src], video[src], audio[src], track[src]')
+      .forEach((el) => rewriteSrc(el, 'src'));
+    root.querySelectorAll('video[poster]').forEach((el) => rewriteSrc(el, 'poster'));
+  };
+
+  const prepareAccessibleMarkup = (root) => {
+    // Labels point at IDs that are about to be removed; preserve the accessible name first.
+    root.querySelectorAll('label[for]').forEach((label) => {
+      const forId = label.getAttribute('for');
+      let control = null;
+      if (forId && typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+        try {
+          control = root.querySelector(`#${CSS.escape(forId)}`);
+        } catch {}
+      }
+
+      if (
+        control &&
+        !control.getAttribute('aria-label') &&
+        !control.getAttribute('aria-labelledby')
+      ) {
+        const text = label.textContent.replace(/\s+/g, ' ').trim();
+        if (text) control.setAttribute('aria-label', text);
+      }
+      label.removeAttribute('for');
+    });
+
+    // The custom shell renders the page title; never duplicate the imported Drupal heading.
+    root.querySelectorAll('h1').forEach((heading) => {
+      const text = heading.textContent.replace(/\s+/g, ' ').trim().toLowerCase();
+      if (text === 'điểm rèn luyện' || text === 'bảng điểm') heading.remove();
+    });
+
+    // Drop Drupal classes/IDs after our transformations so global portal CSS cannot collide.
+    root.querySelectorAll('[id]').forEach((el) => {
+      if (!el.id.startsWith('cd-drl-')) el.removeAttribute('id');
+    });
+
+    root.querySelectorAll('[class]').forEach((el) => {
+      const kept = Array.from(el.classList).filter((name) => name.startsWith('cd-drl-'));
+      if (kept.length) el.setAttribute('class', kept.join(' '));
+      else el.removeAttribute('class');
     });
   };
 
@@ -203,8 +361,19 @@
   };
 
   const enhanceFilterControls = (root) => {
+    const typeSelect = root.querySelector('select[name="xemdiem_loaibangdiem"]');
     const semesterSelect = root.querySelector('select[name="xemdiem_bangdiem"]');
     if (!semesterSelect) return;
+
+    typeSelect?.closest('.form-item')?.classList.add('cd-drl-filter-item');
+
+    const semesterWrap =
+      semesterSelect.closest('#xemdiem_bangdiem_div') ||
+      semesterSelect.closest('.form-item')?.parentElement;
+    if (semesterWrap) {
+      semesterWrap.classList.add('cd-drl-semester-field');
+      semesterWrap.querySelector('.form-item')?.classList.add('cd-drl-filter-item');
+    }
 
     if (semesterSelect.options.length === 0) {
       const placeholder = document.createElement('option');
@@ -238,10 +407,12 @@
     fragment.innerHTML = sourceRoot.innerHTML;
 
     cleanLegacyMarkup(fragment);
+    rewriteResourceUrls(fragment);
     neutralizeLinks(fragment);
     normalizeSummaryParagraphs(fragment);
     convertFieldsetsToCollapsibles(fragment);
     enhanceFilterControls(fragment);
+    prepareAccessibleMarkup(fragment);
 
     containerEl.replaceChildren(fragment);
   };
@@ -257,19 +428,32 @@
     const errorMsgEl = document.getElementById('cd-drl-error-message');
     const reloginBtn = document.getElementById('cd-drl-relogin-btn');
     const retryBtn = document.getElementById('cd-drl-retry-btn');
+    const refreshBtn = document.getElementById('cd-drl-refresh-btn');
     const contentWrapEl = document.getElementById('cd-drl-content-wrap');
 
-    if (loadingEl) loadingEl.hidden = !loading;
+    if (loadingEl) {
+      loadingEl.hidden = !loading;
+      loadingEl.setAttribute('aria-busy', loading ? 'true' : 'false');
+    }
     if (errorEl) errorEl.hidden = !error;
     if (errorTitleEl) {
       errorTitleEl.textContent = missingCredentials
         ? 'Chưa có thông tin đồng bộ DRL'
-        : 'Không thể tải dữ liệu điểm rèn luyện';
+        : reauth
+          ? 'Cần đăng nhập lại drl.uit.edu.vn'
+          : 'Không thể tải dữ liệu điểm rèn luyện';
     }
     if (errorMsgEl && error) errorMsgEl.textContent = error;
-    if (reloginBtn) reloginBtn.hidden = !(missingCredentials || reauth);
-    if (retryBtn) retryBtn.hidden = missingCredentials;
-    if (contentWrapEl) contentWrapEl.hidden = !showContent;
+    if (reloginBtn) {
+      reloginBtn.hidden = !(missingCredentials || reauth);
+      reloginBtn.textContent = missingCredentials ? 'Đăng nhập để đồng bộ' : 'Đăng nhập lại';
+    }
+    if (retryBtn) retryBtn.hidden = missingCredentials || reauth;
+    if (refreshBtn) refreshBtn.hidden = Boolean(error) && (missingCredentials || reauth);
+    if (contentWrapEl) {
+      contentWrapEl.hidden = !showContent;
+      contentWrapEl.setAttribute('aria-busy', loading ? 'true' : 'false');
+    }
   };
 
   const hideErrorPanel = () => {
@@ -281,11 +465,36 @@
     const noteEl = document.getElementById('cd-drl-filter-note');
     if (!noteEl) return;
 
+    if (filterNoteTimer) {
+      window.clearTimeout(filterNoteTimer);
+      filterNoteTimer = 0;
+    }
+
     noteEl.textContent = message || '';
     noteEl.hidden = !message;
     noteEl.classList.toggle('is-error', kind === 'error');
     noteEl.classList.toggle('is-loading', kind === 'loading');
     noteEl.classList.toggle('is-success', kind === 'success');
+  };
+
+  const flashFilterNote = (message, kind = 'success', timeout = 4000) => {
+    setFilterNote(message, kind);
+    if (!message) return;
+    filterNoteTimer = window.setTimeout(() => setFilterNote(''), timeout);
+  };
+
+  const setRefreshBusy = (busy) => {
+    const refreshBtn = document.getElementById('cd-drl-refresh-btn');
+    if (refreshBtn) {
+      refreshBtn.disabled = Boolean(busy);
+      refreshBtn.classList.toggle('is-busy', Boolean(busy));
+      refreshBtn.setAttribute('aria-busy', busy ? 'true' : 'false');
+    }
+
+    const contentWrapEl = document.getElementById('cd-drl-content-wrap');
+    if (contentWrapEl) {
+      contentWrapEl.setAttribute('aria-busy', busy ? 'true' : 'false');
+    }
   };
 
   const setFilterBusy = (form, busy) => {
@@ -349,7 +558,7 @@
   };
 
   const getFilterForm = () =>
-    document.querySelector('#cd-drl-content form#renluyensinhvien-xemdiem');
+    document.querySelector('#cd-drl-content form[data-drl-filter-form]');
 
   const downloadPdf = (payload) => {
     const binary = window.atob(String(payload.pdfBase64 || ''));
@@ -369,6 +578,22 @@
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   };
 
+  const formatFetchedAtLabel = (value) => {
+    const fetchedAt = Number(value);
+    const date = new Date(fetchedAt);
+    if (!Number.isFinite(fetchedAt) || Number.isNaN(date.getTime())) return '';
+
+    const now = new Date();
+    const time = date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    const sameDay =
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth() &&
+      date.getDate() === now.getDate();
+
+    if (sameDay) return `Cập nhật lúc ${time}`;
+    return `Cập nhật lúc ${time}, ${date.toLocaleDateString('vi-VN')}`;
+  };
+
   const renderHtmlIntoView = (payload) => {
     const contentEl = document.getElementById('cd-drl-content');
     const subtitleEl = document.getElementById('cd-drl-subtitle');
@@ -377,15 +602,14 @@
     renderDrlHtml(contentEl, payload.html);
 
     if (subtitleEl) {
-      const timeStr = payload.fetchedAt
-        ? new Date(payload.fetchedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-        : '';
+      const timeStr = formatFetchedAtLabel(payload.fetchedAt);
       subtitleEl.textContent = timeStr
-        ? `Thông tin điểm rèn luyện theo từng học kỳ · Cập nhật lúc ${timeStr}`
+        ? `Thông tin điểm rèn luyện theo từng học kỳ · ${timeStr}`
         : 'Thông tin điểm rèn luyện theo từng học kỳ.';
     }
 
     hasVisibleContent = true;
+    lastFetchedAt = Number(payload.fetchedAt) || Date.now();
     window.__drlPopulated = true;
     setViewState({ showContent: true });
     window.__scheduleBootCurtainCheck?.();
@@ -397,19 +621,22 @@
 
     if (!isAuthErrorCode(result?.code)) return;
 
+    clearCachedDrl();
+    hasVisibleContent = false;
+
     const missingCredentials = result.code === 'MISSING_CREDENTIALS';
     setViewState({
       error: message,
       missingCredentials,
       reauth: !missingCredentials,
-      showContent: hasVisibleContent
+      showContent: false
     });
   };
 
   const handleFilterSubmit = async (event) => {
     const form =
       event.target instanceof Element
-        ? event.target.closest('form#renluyensinhvien-xemdiem')
+        ? event.target.closest('form[data-drl-filter-form]')
         : null;
     if (!form) return;
 
@@ -423,7 +650,8 @@
 
     const type = form.querySelector('select[name="xemdiem_loaibangdiem"]')?.value || '';
     const semester = form.querySelector('select[name="xemdiem_bangdiem"]')?.value || '';
-    const action = event.submitter?.id === 'edit-pdf' ? 'pdf' : 'view';
+    const submitterValue = String(event.submitter?.value || '').trim().toLowerCase();
+    const action = submitterValue.includes('pdf') ? 'pdf' : 'view';
 
     isFilterBusy = true;
     hideErrorPanel();
@@ -467,7 +695,7 @@
         : null;
     if (!typeSelect) return;
 
-    const form = typeSelect.closest('form#renluyensinhvien-xemdiem');
+    const form = typeSelect.closest('form[data-drl-filter-form]');
     if (!form || form.dataset.drlBusy === '1') return;
 
     const type = typeSelect.value;
@@ -523,10 +751,10 @@
   };
 
   const loadDrlData = async ({ force = false } = {}) => {
-    if (isFetching) return;
+    if (isFetching) return false;
     if (!window.uitDrl || typeof window.uitDrl.fetchPage !== 'function') {
       setViewState({ error: 'API đồng bộ Điểm rèn luyện chưa sẵn sàng.' });
-      return;
+      return false;
     }
 
     const mssv = getCurrentProfileMssv();
@@ -539,6 +767,8 @@
     }
 
     isFetching = true;
+    setRefreshBusy(true);
+
     try {
       const result = await window.uitDrl.fetchPage({ mssv });
 
@@ -546,19 +776,26 @@
         writeCachedDrl(result);
         renderHtmlIntoView(result);
         hideErrorPanel();
-        return;
+        return true;
       }
 
       const message = result?.error || 'Không thể tải dữ liệu từ drl.uit.edu.vn.';
+      const authError = isAuthErrorCode(result?.code);
+
+      if (authError) {
+        clearCachedDrl();
+        hasVisibleContent = false;
+      }
+
       if (hasVisibleContent) {
         setFilterNote(message, 'error');
-        if (isAuthErrorCode(result?.code)) {
+        if (authError) {
           const missingCredentials = result.code === 'MISSING_CREDENTIALS';
           setViewState({
             error: message,
             missingCredentials,
             reauth: !missingCredentials,
-            showContent: true
+            showContent: false
           });
         }
       } else {
@@ -577,9 +814,12 @@
       }
     } finally {
       isFetching = false;
+      setRefreshBusy(false);
       window.__drlPopulated = true;
       window.__scheduleBootCurtainCheck?.();
     }
+
+    return false;
   };
 
   const bindDrlEvents = (viewEl) => {
@@ -590,12 +830,17 @@
       loadDrlData({ force: true });
     });
 
+    document.getElementById('cd-drl-refresh-btn')?.addEventListener('click', async () => {
+      if (isFetching) return;
+      clearCachedDrl();
+      const refreshed = await loadDrlData({ force: true });
+      if (refreshed) flashFilterNote('Đã làm mới dữ liệu điểm rèn luyện.');
+    });
+
     document.getElementById('cd-drl-relogin-btn')?.addEventListener('click', () => {
       clearCachedDrl();
-      try {
-        localStorage.setItem(RETURN_ROUTE_KEY, '/sinh-vien/diem-ren-luyen');
-      } catch {}
-      window.location.href = '/api/auth/logout';
+      setReturnRoute(DRL_ROUTE);
+      window.location.assign('/api/auth/logout');
     });
 
     const contentEl = document.getElementById('cd-drl-content');
@@ -610,33 +855,58 @@
     let customView = document.getElementById('cd-drl-view');
     const isFreshMount = !customView;
     if (!customView) {
-      window.__drlPopulated = false;
       customView = document.createElement('div');
       customView.id = 'cd-drl-view';
       customView.innerHTML = window.__UIT_DIEM_REN_LUYEN_HTML__;
       reactRightColumn.appendChild(customView);
+
+      // A fresh view starts empty even if a previous instance had content.
+      // This lets the loading panel show when the cached HTML has expired.
+      hasVisibleContent = false;
+      lastFetchedAt = 0;
+
+      // Reveal the shell immediately; the page's own loading panel handles the fetch.
+      window.__drlPopulated = true;
+      window.__scheduleBootCurtainCheck?.();
     }
 
     bindDrlEvents(customView);
 
     if (isFreshMount || !hasVisibleContent) {
       loadDrlData({ force: isFreshMount && isReloadNavigation() });
+    } else if (Date.now() - lastFetchedAt > CACHE_TTL_MS) {
+      loadDrlData({ force: true });
     } else {
       window.__drlPopulated = true;
       window.__scheduleBootCurtainCheck?.();
     }
   };
 
+  document.addEventListener(
+    'click',
+    (event) => {
+      if (event.target instanceof Element && event.target.closest('#cd-logout-btn')) {
+        clearCachedDrl();
+      }
+    },
+    true
+  );
+
   try {
-    const pendingRoute = localStorage.getItem(RETURN_ROUTE_KEY);
-    const currentPath = window.location.pathname.replace(/\/+$/, '');
-    if (pendingRoute && currentPath !== pendingRoute && currentPath !== '/login') {
-      localStorage.removeItem(RETURN_ROUTE_KEY);
-      window.history.replaceState({}, '', pendingRoute);
-    }
+    localStorage.removeItem(RETURN_ROUTE_KEY);
   } catch {}
 
-  if (window.location.pathname.replace(/\/+$/, '') === '/sinh-vien/diem-ren-luyen' && window.__updateCustomRouteState) {
+  const currentPath = normalizeRoutePath(window.location.pathname);
+  if (!isAuthPath(currentPath)) {
+    const pendingRoute = consumeReturnRoute();
+    if (pendingRoute === DRL_ROUTE && currentPath !== DRL_ROUTE) {
+      // Real navigation; let the shell route and mount the DRL view.
+      window.location.replace(DRL_ROUTE);
+      return;
+    }
+  }
+
+  if (currentPath === DRL_ROUTE && window.__updateCustomRouteState) {
     window.__updateCustomRouteState();
   }
 })();

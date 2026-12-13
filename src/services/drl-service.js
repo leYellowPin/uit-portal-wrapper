@@ -11,6 +11,7 @@ const DRL_VIEW_OP = 'Xem điểm';
 const DRL_PDF_OP = 'Xuất PDF';
 const SESSION_TTL_MS = 6 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 20000;
+const MAX_CREDENTIAL_BODY_BYTES = 32 * 1024;
 
 let memoryCredentials = null;
 let memorySession = null;
@@ -111,15 +112,33 @@ function deleteStoreFile(filename) {
   } catch {}
 }
 
+function persistCredentials(creds = memoryCredentials) {
+  if (!creds?.username || !creds?.password) return false;
+
+  const payload = {
+    username: String(creds.username).trim(),
+    password: String(creds.password)
+  };
+
+  if (!writeSecureJson('uit-drl-creds.dat', payload)) {
+    console.warn(
+      '[UIT Wrapper] DRL credentials kept in memory only (encryption unavailable or write failed).'
+    );
+    return false;
+  }
+
+  memoryCredentials = payload;
+  return true;
+}
+
 function saveCredentials(username, password) {
   const cleanUser = String(username || '').trim();
   const cleanPass = String(password || '');
   if (!cleanUser || !cleanPass) return false;
 
+  // Keep newly captured credentials in memory only. They are written to disk
+  // after a successful DRL login proves they are valid.
   memoryCredentials = { username: cleanUser, password: cleanPass };
-  if (!writeSecureJson('uit-drl-creds.dat', memoryCredentials)) {
-    console.warn('[UIT Wrapper] DRL credentials kept in memory only (safeStorage unavailable).');
-  }
   return true;
 }
 
@@ -128,10 +147,17 @@ function loadCredentials() {
 
   const data = readSecureJson('uit-drl-creds.dat');
   if (!data?.username || !data?.password) return null;
-  return {
+
+  memoryCredentials = {
     username: String(data.username).trim(),
     password: String(data.password)
   };
+  return { ...memoryCredentials };
+}
+
+function clearCredentials() {
+  memoryCredentials = null;
+  deleteStoreFile('uit-drl-creds.dat');
 }
 
 function saveSession(cookies, username = '') {
@@ -168,10 +194,8 @@ function clearSession() {
 }
 
 function clearAllAuthData() {
-  memoryCredentials = null;
-  memorySession = null;
-  deleteStoreFile('uit-drl-creds.dat');
-  deleteStoreFile('uit-drl-session.dat');
+  clearCredentials();
+  clearSession();
 }
 
 function decodeHtmlEntities(str) {
@@ -390,9 +414,57 @@ function buildHeaders(userAgent, extra = {}) {
   };
 }
 
+function isAllowedDrlUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' && parsed.hostname === 'drl.uit.edu.vn';
+  } catch {
+    return false;
+  }
+}
+
+function createNetworkTimeoutError() {
+  const err = new Error('Hết thời gian kết nối drl.uit.edu.vn.');
+  err.name = 'AbortError';
+  err.code = 'NETWORK_ERROR';
+  return err;
+}
+
+async function readResponseBuffer(response) {
+  let timer = null;
+
+  try {
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        try {
+          const cancelPromise = response.body?.cancel();
+          if (cancelPromise && typeof cancelPromise.catch === 'function') {
+            cancelPromise.catch(() => {});
+          }
+        } catch {}
+        reject(createNetworkTimeoutError());
+      }, REQUEST_TIMEOUT_MS);
+    });
+
+    return Buffer.from(await Promise.race([response.arrayBuffer(), timeout]));
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function readResponseText(response) {
+  const text = (await readResponseBuffer(response)).toString('utf8');
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
 async function fetchFollowWithJar(jar, url, init = {}, userAgent = '', maxRedirects = 10) {
+  if (!isAllowedDrlUrl(url)) {
+    throw new Error('Địa chỉ yêu cầu DRL không hợp lệ.');
+  }
+
   let currentUrl = url;
   let currentInit = { ...init };
+  let referer = init.headers?.Referer || init.headers?.referer || '';
 
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
     const controller = new AbortController();
@@ -400,6 +472,8 @@ async function fetchFollowWithJar(jar, url, init = {}, userAgent = '', maxRedire
 
     try {
       const headers = new Headers(buildHeaders(userAgent, currentInit.headers || {}));
+      if (referer) headers.set('Referer', referer);
+
       const cookieHeader = jar.toHeader();
       if (cookieHeader) headers.set('Cookie', cookieHeader);
 
@@ -415,11 +489,27 @@ async function fetchFollowWithJar(jar, url, init = {}, userAgent = '', maxRedire
       if ([301, 302, 303, 307, 308].includes(response.status)) {
         const location = response.headers.get('location');
         if (!location) return { response, finalUrl: currentUrl };
-        currentUrl = new URL(location, currentUrl).href;
-        currentInit = {
-          method: 'GET',
-          headers: { Referer: currentUrl }
-        };
+
+        const nextUrl = new URL(location, currentUrl).href;
+        if (!isAllowedDrlUrl(nextUrl)) {
+          const err = new Error('drl.uit.edu.vn chuyển hướng đến một địa chỉ không hợp lệ.');
+          err.code = 'INVALID_REDIRECT';
+          throw err;
+        }
+
+        try {
+          const cancelPromise = response.body?.cancel();
+          if (cancelPromise && typeof cancelPromise.catch === 'function') {
+            cancelPromise.catch(() => {});
+          }
+        } catch {}
+
+        const preserveMethod = response.status === 307 || response.status === 308;
+        referer = currentUrl;
+        currentUrl = nextUrl;
+        currentInit = preserveMethod
+          ? { ...currentInit, headers: { ...(currentInit.headers || {}) } }
+          : { method: 'GET', headers: {} };
         continue;
       }
 
@@ -446,7 +536,7 @@ async function loginDrl(username, password, userAgent = '') {
     throw new Error(`Trang đăng nhập DRL phản hồi HTTP ${initRes.status}.`);
   }
 
-  const initHtml = await initRes.text();
+  const initHtml = await readResponseText(initRes);
   if (isLoginPageHtml(initHtml)) {
     const { actionUrl, fields, userFieldName, passFieldName } = parseLoginForm(initHtml, pageUrl);
     fields.set(userFieldName, username);
@@ -472,7 +562,7 @@ async function loginDrl(username, password, userAgent = '') {
       userAgent
     );
 
-    const postHtml = await postRes.text();
+    const postHtml = await readResponseText(postRes);
     if (isLoginPageHtml(postHtml)) {
       const drupalErr = extractDrupalError(postHtml);
       const err = new Error(drupalErr || 'Đăng nhập vào drl.uit.edu.vn không được chấp nhận.');
@@ -483,7 +573,9 @@ async function loginDrl(username, password, userAgent = '') {
 
   const cookies = jar.toHeader();
   if (!cookies) {
-    throw new Error('drl.uit.edu.vn không trả về cookie phiên đăng nhập.');
+    const err = new Error('drl.uit.edu.vn không trả về cookie phiên đăng nhập.');
+    err.code = 'AUTH_FAILED';
+    throw err;
   }
 
   const { response: checkRes } = await fetchFollowWithJar(
@@ -499,7 +591,7 @@ async function loginDrl(username, password, userAgent = '') {
     throw err;
   }
 
-  const verifiedHtml = await checkRes.text();
+  const verifiedHtml = await readResponseText(checkRes);
   if (isLoginPageHtml(verifiedHtml)) {
     const err = new Error('Không thể xác thực phiên làm việc trên drl.uit.edu.vn.');
     err.code = 'AUTH_FAILED';
@@ -561,6 +653,10 @@ function isCredentialForMssv(creds, mssv) {
 }
 
 async function fetchWithJar(jar, url, init, userAgent = '') {
+  if (!isAllowedDrlUrl(url)) {
+    throw new Error('Địa chỉ yêu cầu DRL không hợp lệ.');
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
@@ -617,7 +713,7 @@ async function openDrlSession(defaultSession, { mssv = '', reset = false } = {})
         );
 
         if (response.status === 200) {
-          const html = await response.text();
+          const html = await readResponseText(response);
           if (!isLoginPageHtml(html)) {
             const cookies = jar.toHeader() || existingSession.cookies;
             const account = sessionUser || storedCreds?.username || '';
@@ -641,8 +737,20 @@ async function openDrlSession(defaultSession, { mssv = '', reset = false } = {})
   if (!creds) throw createMissingCredentialsError();
   if (!isCredentialForMssv(creds, mssv)) throw createMismatchedCredentialsError();
 
-  const { cookies, html } = await loginDrl(creds.username, creds.password, userAgent);
+  let loginResult;
+  try {
+    loginResult = await loginDrl(creds.username, creds.password, userAgent);
+  } catch (err) {
+    if (err?.code === 'AUTH_FAILED') {
+      // The stored login was rejected. Do not keep retrying the same password.
+      clearAllAuthData();
+    }
+    throw err;
+  }
+
+  const { cookies, html } = loginResult;
   saveSession(cookies, creds.username);
+  persistCredentials(creds);
   await syncCookiesToElectron(defaultSession, cookies);
 
   return { cookies, html, userAgent, account: creds.username };
@@ -713,7 +821,7 @@ async function requestDrlScore(defaultSession, { mssv, reset, type, semester, ac
       ));
     }
 
-    const buffer = Buffer.from(await response.arrayBuffer());
+    const buffer = await readResponseBuffer(response);
     const htmlText = buffer.toString('utf8');
 
     if (isLoginPageHtml(htmlText)) {
@@ -864,7 +972,7 @@ async function requestDrlFilterOptions(defaultSession, { mssv = '', reset = fals
       session.userAgent
     );
 
-    const text = await response.text();
+    const text = await readResponseText(response);
 
     if (isLoginPageHtml(text)) {
       if (attempt === 0) {
@@ -928,6 +1036,20 @@ async function fetchDrlFilterOptions(defaultSession, options = {}) {
   }
 }
 
+function isCredentialCaptureUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'sso.uit.edu.vn') return true;
+    if (host !== 'portal.uit.edu.vn' && host !== 'drl.uit.edu.vn') return false;
+
+    // Only intercept login-like endpoints; never change-password, logout, or other auth APIs.
+    return /(?:^|\/)(?:login|signin|sign-in|dang-nhap)(?:\/|$)/i.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
 function registerNetworkAndCredentialHooks(defaultSession) {
   defaultSession.webRequest.onBeforeRequest(
     {
@@ -951,28 +1073,42 @@ function registerNetworkAndCredentialHooks(defaultSession) {
         return;
       }
 
+      if (details.method !== 'POST' || !isCredentialCaptureUrl(details.url)) {
+        callback({});
+        return;
+      }
+
       try {
-        if (details.method === 'POST' && Array.isArray(details.uploadData)) {
-          const rawBody = Buffer.concat(
-            details.uploadData.filter((part) => part.bytes).map((part) => part.bytes)
-          ).toString('utf8');
+        if (Array.isArray(details.uploadData)) {
+          const bodies = details.uploadData.filter((part) => part.bytes);
+          const totalBytes = bodies.reduce(
+            (sum, part) => sum + (part.bytes.byteLength || 0),
+            0
+          );
 
-          if (rawBody) {
-            let user = '';
-            let pass = '';
-            if (rawBody.trim().startsWith('{')) {
-              const json = JSON.parse(rawBody);
-              user = json.username || json.name || json.mssv || '';
-              pass = json.password || json.pass || '';
-            } else {
-              const params = new URLSearchParams(rawBody);
-              user = params.get('username') || params.get('name') || '';
-              pass = params.get('password') || params.get('pass') || '';
-            }
+          // Only inspect small auth bodies. Avoid buffering uploads and large requests.
+          if (totalBytes > 0 && totalBytes <= MAX_CREDENTIAL_BODY_BYTES) {
+            const rawBody = Buffer.concat(
+              bodies.map((part) => Buffer.from(part.bytes))
+            ).toString('utf8');
 
-            if (String(user).trim() && String(pass)) {
-              saveCredentials(String(user).trim(), String(pass));
-              clearSession();
+            if (rawBody) {
+              let user = '';
+              let pass = '';
+              if (rawBody.trim().startsWith('{')) {
+                const json = JSON.parse(rawBody);
+                user = json.username || json.name || json.mssv || '';
+                pass = json.password || json.pass || '';
+              } else {
+                const params = new URLSearchParams(rawBody);
+                user = params.get('username') || params.get('name') || '';
+                pass = params.get('password') || params.get('pass') || '';
+              }
+
+              if (String(user).trim() && String(pass)) {
+                saveCredentials(String(user).trim(), String(pass));
+                clearSession();
+              }
             }
           }
         }

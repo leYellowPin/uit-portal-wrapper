@@ -17,21 +17,30 @@
         <h1 class="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Điểm rèn luyện</h1>
         <p id="cd-drl-subtitle" class="text-sm leading-relaxed text-muted-foreground">Thông tin điểm rèn luyện theo từng học kỳ.</p>
       </div>
+      <div class="flex shrink-0 items-center gap-2">
+        <button type="button" id="cd-drl-refresh-btn" class="cd-drl-btn cd-drl-refresh-btn" title="Tải lại dữ liệu điểm rèn luyện">
+          <svg class="cd-drl-refresh-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <path d="M21 3v6h-6"></path>
+          </svg>
+          <span>Làm mới</span>
+        </button>
+      </div>
     </div>
   </header>
 
-  <section id="cd-drl-loading-panel" class="cd-drl-state-panel" hidden>
+  <section id="cd-drl-loading-panel" class="cd-drl-state-panel" role="status" aria-live="polite" aria-busy="true" hidden>
     <div class="cd-drl-spinner" aria-hidden="true"></div>
     <p class="cd-drl-state-title">Đang đồng bộ điểm rèn luyện...</p>
     <p class="cd-drl-state-desc">Đang kết nối và tải dữ liệu từ drl.uit.edu.vn</p>
   </section>
 
-  <section id="cd-drl-error-panel" class="cd-drl-state-panel is-error" hidden>
+  <section id="cd-drl-error-panel" class="cd-drl-state-panel is-error" role="alert" aria-labelledby="cd-drl-error-title" aria-describedby="cd-drl-error-message" hidden>
     <p id="cd-drl-error-title" class="cd-drl-state-title">Không thể tải dữ liệu điểm rèn luyện</p>
     <p id="cd-drl-error-message" class="cd-drl-state-desc"></p>
     <div class="cd-drl-state-actions">
       <button type="button" id="cd-drl-relogin-btn" class="cd-drl-btn cd-drl-btn-primary" hidden>
-        Đăng xuất để đồng bộ phiên
+        Đăng nhập lại
       </button>
       <button type="button" id="cd-drl-retry-btn" class="cd-drl-btn cd-drl-btn-primary">
         Thử lại

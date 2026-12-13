@@ -36,21 +36,8 @@ const { ipcRenderer, contextBridge } = require('electron');
       ipcRenderer.send('uit-drl:store-credentials', { username, password });
     };
 
-    document.addEventListener('change', (e) => {
-      if (e.target instanceof Element) captureSsoForm(e.target);
-    }, true);
-
     document.addEventListener('submit', (e) => {
       if (e.target instanceof Element) captureSsoForm(e.target);
-    }, true);
-
-    document.addEventListener('click', (e) => {
-      const btn = e.target instanceof Element ? e.target.closest('button, input[type="submit"]') : null;
-      if (btn) captureSsoForm(btn.form || document);
-    }, true);
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') captureSsoForm(document);
     }, true);
   }
 
