@@ -71,10 +71,10 @@
 }
 
 .cd-drl-spinner {
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  border: 2.5px solid color-mix(in srgb, var(--col-head-text) 16%, transparent);
+  border: 3px solid color-mix(in srgb, var(--col-head-text) 18%, transparent);
   border-top-color: var(--col-accent);
   animation: cd-drl-spin 0.75s linear infinite;
   margin-bottom: 4px;
@@ -165,35 +165,72 @@
 
 /* Unboxed Content Area */
 .cd-drl-content-wrap {
+  position: relative;
   display: flex;
   flex-direction: column;
 }
 
-.cd-drl-filter-note {
-  margin: 0 0 12px 0;
-  padding: 9px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--col-out-box);
-  background-color: var(--col-sec-box);
-  color: var(--col-sec-text);
-  font-size: 0.84rem;
-  line-height: 1.45;
+/* List loading / empty / error overlay (TKB-style spinner) */
+.cd-drl-list-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px 20px;
+  border-radius: 12px;
+  text-align: center;
+  pointer-events: auto;
+  background-color: color-mix(in srgb, var(--col-pri-bg) 82%, transparent);
 }
 
-.cd-drl-filter-note[hidden] {
+.cd-drl-list-overlay[hidden] {
   display: none !important;
 }
 
-.cd-drl-filter-note.is-loading,
-.cd-drl-filter-note.is-success {
-  border-color: color-mix(in srgb, var(--col-accent) 45%, var(--col-out-box));
-  color: var(--col-accent);
+.cd-drl-list-overlay-spinner {
+  display: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--col-head-text) 18%, transparent);
+  border-top-color: var(--col-accent);
+  animation: cd-drl-spin 0.75s linear infinite;
 }
 
-.cd-drl-filter-note.is-error {
-  border-color: color-mix(in srgb, var(--col-danger) 55%, var(--col-out-box));
+.cd-drl-list-overlay.is-loading .cd-drl-list-overlay-spinner {
+  display: block;
+}
+
+.cd-drl-list-overlay-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--col-sec-text);
+  letter-spacing: 0.01em;
+}
+
+.cd-drl-list-overlay.is-error .cd-drl-list-overlay-title {
   color: var(--col-danger);
-  background-color: color-mix(in srgb, var(--col-danger) 8%, var(--col-pri-box));
+}
+
+.cd-drl-list-overlay.is-error,
+.cd-drl-list-overlay.is-empty {
+  background-color: var(--col-pri-bg);
+}
+
+.cd-drl-list-overlay-desc {
+  margin: 0;
+  max-width: 440px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--col-sec-text);
 }
 
 .cd-drl-body {
@@ -459,6 +496,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cd-drl-spinner,
+  .cd-drl-list-overlay-spinner,
   .cd-drl-refresh-btn.is-busy .cd-drl-refresh-icon {
     animation: none;
   }

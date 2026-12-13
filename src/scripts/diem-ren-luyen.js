@@ -18,7 +18,7 @@
   let hasVisibleContent = false;
   let isFilterBusy = false;
   let optionsRequestId = 0;
-  let filterNoteTimer = 0;
+  let dataEpoch = 0;
   let lastFetchedAt = 0;
 
   const normalizeRoutePath = (path) => String(path || '').replace(/\/+$/, '') || '/';
@@ -146,6 +146,14 @@
         form.removeAttribute('target');
         form.setAttribute('autocomplete', 'off');
         form.setAttribute('data-drl-filter-form', '1');
+
+        // The list now reloads automatically when a filter changes.
+        form.querySelectorAll('input[type="submit"], button[type="submit"]').forEach((button) => {
+          const labels = [button.value, button.textContent]
+            .map((label) => String(label || '').trim())
+            .filter(Boolean);
+          if (labels.some((label) => /^xem(?:\s|$)/i.test(label))) button.remove();
+        });
         continue;
       }
 
@@ -461,27 +469,72 @@
     if (errorEl) errorEl.hidden = true;
   };
 
-  const setFilterNote = (message, kind = '') => {
-    const noteEl = document.getElementById('cd-drl-filter-note');
-    if (!noteEl) return;
+  const positionListOverlay = () => {
+    const overlay = document.getElementById('cd-drl-list-overlay');
+    const wrap = document.getElementById('cd-drl-content-wrap');
+    if (!overlay || !wrap || overlay.hidden) return;
 
-    if (filterNoteTimer) {
-      window.clearTimeout(filterNoteTimer);
-      filterNoteTimer = 0;
+    const form = getFilterForm();
+    const wrapRect = wrap.getBoundingClientRect();
+    let filtersBottom = 0;
+
+    if (form) {
+      const controls = form.querySelectorAll(
+        '.cd-drl-filter-item, .cd-drl-semester-field, input[type="submit"], button'
+      );
+      for (const control of controls) {
+        const rect = control.getBoundingClientRect();
+        if (rect.height > 0) {
+          filtersBottom = Math.max(filtersBottom, rect.bottom - wrapRect.top);
+        }
+      }
     }
 
-    noteEl.textContent = message || '';
-    noteEl.hidden = !message;
-    noteEl.classList.toggle('is-error', kind === 'error');
-    noteEl.classList.toggle('is-loading', kind === 'loading');
-    noteEl.classList.toggle('is-success', kind === 'success');
+    overlay.style.top = `${Math.max(0, Math.round(filtersBottom ? filtersBottom + 12 : 0))}px`;
   };
 
-  const flashFilterNote = (message, kind = 'success', timeout = 4000) => {
-    setFilterNote(message, kind);
-    if (!message) return;
-    filterNoteTimer = window.setTimeout(() => setFilterNote(''), timeout);
+  const setListOverlay = ({ loading = false, error = '', empty = '', title = '', desc = '' } = {}) => {
+    const overlay = document.getElementById('cd-drl-list-overlay');
+    if (!overlay) return;
+
+    const titleEl = document.getElementById('cd-drl-list-overlay-title');
+    const descEl = document.getElementById('cd-drl-list-overlay-desc');
+    const message = String(desc || error || empty || '').trim();
+    const titleText =
+      String(title || '').trim() ||
+      (error
+        ? 'Không thể tải bảng điểm'
+        : empty
+          ? 'Không có bảng điểm'
+          : loading
+            ? 'Đang tải bảng điểm...'
+            : '');
+
+    if (!titleText && !message) {
+      overlay.hidden = true;
+      overlay.classList.remove('is-loading', 'is-error', 'is-empty');
+      overlay.setAttribute('aria-busy', 'false');
+      return;
+    }
+
+    overlay.hidden = false;
+    overlay.classList.toggle('is-loading', Boolean(loading));
+    overlay.classList.toggle('is-error', Boolean(error));
+    overlay.classList.toggle('is-empty', Boolean(empty));
+    overlay.setAttribute('role', error ? 'alert' : 'status');
+    overlay.setAttribute('aria-live', error ? 'assertive' : 'polite');
+    overlay.setAttribute('aria-busy', loading ? 'true' : 'false');
+
+    if (titleEl) titleEl.textContent = titleText;
+    if (descEl) {
+      descEl.textContent = message;
+      descEl.hidden = !message || message === titleText;
+    }
+
+    positionListOverlay();
   };
+
+  const hideListOverlay = () => setListOverlay({});
 
   const setRefreshBusy = (busy) => {
     const refreshBtn = document.getElementById('cd-drl-refresh-btn');
@@ -548,6 +601,7 @@
       placeholder.textContent = 'Không có bảng điểm';
       select.appendChild(placeholder);
       select.disabled = true;
+      positionListOverlay();
       return;
     }
 
@@ -555,6 +609,7 @@
     select.value = items.some((option) => option.value === preferredValue)
       ? preferredValue
       : items[0].value;
+    positionListOverlay();
   };
 
   const getFilterForm = () =>
@@ -611,18 +666,22 @@
     hasVisibleContent = true;
     lastFetchedAt = Number(payload.fetchedAt) || Date.now();
     window.__drlPopulated = true;
+    hideListOverlay();
     setViewState({ showContent: true });
     window.__scheduleBootCurtainCheck?.();
   };
 
   const handleFilterFailure = (result) => {
     const message = result?.error || 'Không thể xử lý yêu cầu xem điểm.';
-    setFilterNote(message, 'error');
 
-    if (!isAuthErrorCode(result?.code)) return;
+    if (!isAuthErrorCode(result?.code)) {
+      setListOverlay({ error: message });
+      return;
+    }
 
     clearCachedDrl();
     hasVisibleContent = false;
+    hideListOverlay();
 
     const missingCredentials = result.code === 'MISSING_CREDENTIALS';
     setViewState({
@@ -633,30 +692,40 @@
     });
   };
 
-  const handleFilterSubmit = async (event) => {
-    const form =
-      event.target instanceof Element
-        ? event.target.closest('form[data-drl-filter-form]')
-        : null;
-    if (!form) return;
-
-    event.preventDefault();
-    if (isFilterBusy) return;
+  const runScoreAction = async ({ form = null, action = 'view' } = {}) => {
+    const filterForm = form || getFilterForm();
+    if (!filterForm || isFilterBusy) return false;
 
     if (!window.uitDrl || typeof window.uitDrl.submitFilters !== 'function') {
-      setFilterNote('API xem điểm Điểm rèn luyện chưa sẵn sàng.', 'error');
-      return;
+      setListOverlay({ error: 'API xem điểm Điểm rèn luyện chưa sẵn sàng.' });
+      return false;
     }
 
-    const type = form.querySelector('select[name="xemdiem_loaibangdiem"]')?.value || '';
-    const semester = form.querySelector('select[name="xemdiem_bangdiem"]')?.value || '';
-    const submitterValue = String(event.submitter?.value || '').trim().toLowerCase();
-    const action = submitterValue.includes('pdf') ? 'pdf' : 'view';
+    const type = filterForm.querySelector('select[name="xemdiem_loaibangdiem"]')?.value || '';
+    const semester = filterForm.querySelector('select[name="xemdiem_bangdiem"]')?.value || '';
+    const isPdf = action === 'pdf';
+
+    if (!type) {
+      setListOverlay({ empty: 'Chọn loại bảng điểm để tải danh sách.' });
+      return false;
+    }
+
+    if (!semester) {
+      setListOverlay({ empty: 'Loại bảng điểm này không có bảng điểm để hiển thị.' });
+      return false;
+    }
 
     isFilterBusy = true;
+    const epoch = ++dataEpoch;
     hideErrorPanel();
-    setFilterBusy(form, true);
-    setFilterNote(action === 'pdf' ? 'Đang tạo tệp PDF...' : 'Đang tải bảng điểm...', 'loading');
+    setFilterBusy(filterForm, true);
+    setListOverlay({
+      loading: true,
+      title: isPdf ? 'Đang tạo tệp PDF...' : 'Đang tải bảng điểm...',
+      desc: isPdf
+        ? 'Đang chuẩn bị tệp PDF từ drl.uit.edu.vn.'
+        : 'Đang lấy dữ liệu điểm rèn luyện từ drl.uit.edu.vn.'
+    });
 
     try {
       const result = await window.uitDrl.submitFilters({
@@ -666,26 +735,45 @@
         action
       });
 
+      if (epoch !== dataEpoch) return false;
+
       if (!result || !result.ok) {
         handleFilterFailure(result);
-        return;
+        return false;
       }
 
-      if (action === 'pdf') {
+      if (isPdf) {
         downloadPdf(result);
-        setFilterNote('Đã tải tệp PDF.', 'success');
-        return;
+        hideListOverlay();
+        return true;
       }
 
       writeCachedDrl(result);
       renderHtmlIntoView(result);
-      setFilterNote('');
+      return true;
     } catch (err) {
-      setFilterNote(err?.message || 'Không thể xử lý yêu cầu xem điểm.', 'error');
+      setListOverlay({
+        error: err?.message || (isPdf ? 'Không thể tạo tệp PDF.' : 'Không thể tải bảng điểm.')
+      });
+      return false;
     } finally {
       isFilterBusy = false;
       setFilterBusy(getFilterForm(), false);
     }
+  };
+
+  const handleFilterSubmit = async (event) => {
+    const form =
+      event.target instanceof Element
+        ? event.target.closest('form[data-drl-filter-form]')
+        : null;
+    if (!form) return;
+
+    event.preventDefault();
+
+    const submitterValue = String(event.submitter?.value || '').trim().toLowerCase();
+    const action = submitterValue.includes('pdf') ? 'pdf' : 'view';
+    await runScoreAction({ form, action });
   };
 
   const handleTypeChange = async (event) => {
@@ -696,7 +784,7 @@
     if (!typeSelect) return;
 
     const form = typeSelect.closest('form[data-drl-filter-form]');
-    if (!form || form.dataset.drlBusy === '1') return;
+    if (!form || isFilterBusy || form.dataset.drlBusy === '1') return;
 
     const type = typeSelect.value;
     const semesterSelect = form.querySelector('select[name="xemdiem_bangdiem"]');
@@ -714,9 +802,17 @@
     }
 
     const requestId = ++optionsRequestId;
+    const epoch = ++dataEpoch;
+    let shouldLoadList = false;
+
+    isFilterBusy = true;
     hideErrorPanel();
     setFilterBusy(form, true);
-    setFilterNote('Đang tải danh sách bảng điểm...', 'loading');
+    setListOverlay({
+      loading: true,
+      title: 'Đang tải danh sách bảng điểm...',
+      desc: 'Đang lấy danh sách học kỳ từ drl.uit.edu.vn.'
+    });
 
     try {
       if (!window.uitDrl || typeof window.uitDrl.fetchOptions !== 'function') {
@@ -728,7 +824,7 @@
         type
       });
 
-      if (requestId !== optionsRequestId) return;
+      if (requestId !== optionsRequestId || epoch !== dataEpoch) return;
 
       if (!result || !result.ok) {
         renderSemesterOptions(previousOptions, previousValue);
@@ -737,17 +833,48 @@
       }
 
       renderSemesterOptions(result.options || [], previousValue);
-      setFilterNote('');
+
+      const currentSemester = form.querySelector('select[name="xemdiem_bangdiem"]');
+      shouldLoadList = Boolean(
+        currentSemester && !currentSemester.disabled && currentSemester.value
+      );
+
+      if (!shouldLoadList) {
+        setListOverlay({ empty: 'Loại bảng điểm này không có bảng điểm để hiển thị.' });
+      }
     } catch (err) {
-      if (requestId === optionsRequestId) {
+      if (requestId === optionsRequestId && epoch === dataEpoch) {
         renderSemesterOptions(previousOptions, previousValue);
-        setFilterNote(err?.message || 'Không thể tải danh sách bảng điểm.', 'error');
+        setListOverlay({
+          error: err?.message || 'Không thể tải danh sách bảng điểm.'
+        });
       }
     } finally {
-      if (requestId === optionsRequestId) {
-        setFilterBusy(form, false);
-      }
+      isFilterBusy = false;
+      setFilterBusy(getFilterForm() || form, false);
     }
+
+    if (shouldLoadList && requestId === optionsRequestId && epoch === dataEpoch) {
+      await runScoreAction({ form: getFilterForm() || form, action: 'view' });
+    }
+  };
+
+  const handleSemesterChange = async (event) => {
+    const semesterSelect =
+      event.target instanceof Element
+        ? event.target.closest('select[name="xemdiem_bangdiem"]')
+        : null;
+    if (!semesterSelect) return;
+
+    const form = semesterSelect.closest('form[data-drl-filter-form]');
+    if (!form || isFilterBusy || form.dataset.drlBusy === '1') return;
+
+    if (!semesterSelect.value) {
+      setListOverlay({ empty: 'Chọn học kỳ để tải bảng điểm.' });
+      return;
+    }
+
+    await runScoreAction({ form, action: 'view' });
   };
 
   const loadDrlData = async ({ force = false } = {}) => {
@@ -758,6 +885,7 @@
     }
 
     const mssv = getCurrentProfileMssv();
+    const epoch = ++dataEpoch;
     const cached = !force ? readCachedDrl() : null;
 
     if (cached && cached.html) {
@@ -766,11 +894,21 @@
       setViewState({ loading: true });
     }
 
+    if (force && hasVisibleContent) {
+      setListOverlay({
+        loading: true,
+        title: 'Đang làm mới bảng điểm...',
+        desc: 'Đang lấy dữ liệu điểm rèn luyện từ drl.uit.edu.vn.'
+      });
+    }
+
     isFetching = true;
     setRefreshBusy(true);
 
     try {
       const result = await window.uitDrl.fetchPage({ mssv });
+
+      if (epoch !== dataEpoch) return false;
 
       if (result && result.ok && result.html) {
         writeCachedDrl(result);
@@ -785,19 +923,11 @@
       if (authError) {
         clearCachedDrl();
         hasVisibleContent = false;
+        hideListOverlay();
       }
 
       if (hasVisibleContent) {
-        setFilterNote(message, 'error');
-        if (authError) {
-          const missingCredentials = result.code === 'MISSING_CREDENTIALS';
-          setViewState({
-            error: message,
-            missingCredentials,
-            reauth: !missingCredentials,
-            showContent: false
-          });
-        }
+        if (!authError) setListOverlay({ error: message });
       } else {
         setViewState({
           error: message,
@@ -808,7 +938,7 @@
     } catch (err) {
       const message = err?.message || 'Không thể tải dữ liệu từ drl.uit.edu.vn.';
       if (hasVisibleContent) {
-        setFilterNote(message, 'error');
+        setListOverlay({ error: message });
       } else {
         setViewState({ error: message });
       }
@@ -831,10 +961,9 @@
     });
 
     document.getElementById('cd-drl-refresh-btn')?.addEventListener('click', async () => {
-      if (isFetching) return;
+      if (isFetching || isFilterBusy) return;
       clearCachedDrl();
-      const refreshed = await loadDrlData({ force: true });
-      if (refreshed) flashFilterNote('Đã làm mới dữ liệu điểm rèn luyện.');
+      await loadDrlData({ force: true });
     });
 
     document.getElementById('cd-drl-relogin-btn')?.addEventListener('click', () => {
@@ -846,6 +975,7 @@
     const contentEl = document.getElementById('cd-drl-content');
     contentEl?.addEventListener('submit', handleFilterSubmit);
     contentEl?.addEventListener('change', handleTypeChange);
+    contentEl?.addEventListener('change', handleSemesterChange);
   };
 
   window.__renderDrlView = () => {
@@ -881,6 +1011,8 @@
       window.__scheduleBootCurtainCheck?.();
     }
   };
+
+  window.addEventListener('resize', positionListOverlay);
 
   document.addEventListener(
     'click',
