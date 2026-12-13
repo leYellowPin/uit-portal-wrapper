@@ -214,7 +214,6 @@
   font-weight: 500;
   color: var(--col-sec-text);
   letter-spacing: 0.01em;
-  text-shadow: 0 1px 4px var(--col-pri-bg);
 }
 
 .cd-drl-list-overlay.is-error .cd-drl-list-overlay-title {
@@ -227,7 +226,6 @@
   font-size: 0.84rem;
   line-height: 1.45;
   color: var(--col-sec-text);
-  text-shadow: 0 1px 4px var(--col-pri-bg);
 }
 
 .cd-drl-body {
@@ -238,6 +236,12 @@
   color: var(--col-pri-text);
   overflow-x: auto;
   box-sizing: border-box;
+}
+
+.cd-drl-body.is-concealed .cd-drl-accordion-root,
+.cd-drl-body.is-concealed .cd-drl-grand-total,
+.cd-drl-body.is-concealed .cd-drl-messages {
+  visibility: hidden;
 }
 
 .cd-drl-body h1,

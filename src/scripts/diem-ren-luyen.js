@@ -504,6 +504,7 @@
       part.toggleAttribute('inert', disabled);
     }
 
+    contentEl.classList.toggle('is-concealed', disabled);
     contentEl.setAttribute('aria-busy', disabled ? 'true' : 'false');
   };
 
