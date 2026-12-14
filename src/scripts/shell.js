@@ -317,11 +317,18 @@
   const syncSidebarActiveLinks = (activeHref) => {
     document.querySelectorAll('#cd-sidebar .cd-nav a').forEach(link => {
       const isDisabled = link.classList.contains('cd-nav-disabled');
-      const isActive = !isDisabled && normalizePath(link.getAttribute('href')) === activeHref;
+      const href = normalizePath(link.getAttribute('href'));
+      const aliasHrefs = String(link.getAttribute('data-match') || '')
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .map((part) => normalizePath(part));
+      const isExact = href === activeHref;
+      const isActive = !isDisabled && (isExact || aliasHrefs.includes(activeHref));
       link.classList.toggle('active', isActive);
       link.setAttribute('aria-current', isActive ? 'page' : 'false');
-      link.setAttribute('aria-disabled', isActive || isDisabled ? 'true' : 'false');
-      link.tabIndex = isActive || isDisabled ? -1 : 0;
+      link.setAttribute('aria-disabled', isDisabled ? 'true' : 'false');
+      link.tabIndex = isDisabled || isExact ? -1 : 0;
     });
   };
 
@@ -456,43 +463,34 @@
     if (!nav) return;
 
     const disableGraduation = isFirstYearStudent();
-    const groups = Array.from(nav.querySelectorAll('.nav-group'));
-    const totNghiepGroup = groups.find(
-      (g) => normalizeText(g.textContent.trim()) === 'tot nghiep'
-    );
-
-    if (!totNghiepGroup) return;
-
-    totNghiepGroup.classList.toggle('cd-nav-disabled', disableGraduation);
-    totNghiepGroup.hidden = disableGraduation;
-    if (disableGraduation) {
-      totNghiepGroup.setAttribute('aria-disabled', 'true');
-    } else {
-      totNghiepGroup.removeAttribute('aria-disabled');
-    }
-
-    const followingTabs = [];
-    let nextEl = totNghiepGroup.nextElementSibling;
-    while (nextEl && followingTabs.length < 2) {
-      if (nextEl.tagName === 'A') {
-        followingTabs.push(nextEl);
-      } else if (nextEl.classList.contains('nav-group')) {
-        break;
-      }
-      nextEl = nextEl.nextElementSibling;
-    }
-
-    followingTabs.forEach((link) => {
+    nav.querySelectorAll('a[data-first-year-disabled="1"]').forEach((link) => {
       link.classList.toggle('cd-nav-disabled', disableGraduation);
       link.hidden = disableGraduation;
       if (disableGraduation) {
         link.setAttribute('aria-disabled', 'true');
+        link.setAttribute('aria-current', 'false');
         link.tabIndex = -1;
-      } else if (!link.classList.contains('active')) {
-        link.setAttribute('aria-disabled', 'false');
-        link.tabIndex = 0;
+      } else {
+        link.removeAttribute('aria-disabled');
+        if (!link.classList.contains('active')) link.tabIndex = 0;
       }
     });
+  };
+
+  const renderSidebarIcons = () => {
+    const icons = window.__UIT_NAV_ICONS__ || {};
+    document.querySelectorAll('#cd-sidebar .cd-nav-icon[data-icon]').forEach((slot) => {
+      if (slot.dataset.iconRendered === '1') return;
+      const markup = icons[slot.getAttribute('data-icon')];
+      if (!markup) return;
+      slot.innerHTML = markup;
+      slot.dataset.iconRendered = '1';
+    });
+
+    const logo = document.getElementById('cd-sidebar-logo');
+    if (logo && window.__UIT_BRAND__) {
+      logo.src = window.__UIT_BRAND__;
+    }
   };
 
   const TKB_HEADER_BTN_CLASS =
@@ -1651,8 +1649,13 @@
     const versionEl = document.getElementById('cd-version-info');
     if (!versionEl) return;
     const portalVer = detectPortalVersion();
-    const appVer = window.__UIT_APP_VERSION__ ? `v${window.__UIT_APP_VERSION__}` : 'v1.0.0';
-    versionEl.textContent = portalVer ? `UIT Portal ${portalVer} | Wrapper ${appVer}` : `Wrapper ${appVer}`;
+    const rawAppVer = window.__UIT_APP_VERSION__ || '1.0.0';
+    const appVer = `v${String(rawAppVer).replace(/^v/i, '')}`;
+    const versionText = portalVer
+      ? `Phiên bản ${portalVer} | ${appVer}`
+      : `Phiên bản ${appVer}`;
+    versionEl.textContent = versionText;
+    versionEl.title = versionText;
   };
 
   // 8. Profile state & /trang-chu card controls
@@ -1748,7 +1751,7 @@
         const href = normalizePath(link.getAttribute('href'));
 
         link.addEventListener('mouseenter', () => {
-          if (link.classList.contains('active') || link.classList.contains('cd-nav-disabled')) return;
+          if (href === normalizePath(window.location.pathname) || link.classList.contains('cd-nav-disabled')) return;
           const nextLink = document.querySelector(`nav[aria-label="Điều hướng chính"] a[href="${href}"]`);
           nextLink?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true, view: window }));
         });
@@ -1756,7 +1759,6 @@
         link.addEventListener('click', (e) => {
           if (
             href === normalizePath(window.location.pathname) ||
-            link.classList.contains('active') ||
             link.classList.contains('cd-nav-disabled')
           ) {
             e.preventDefault();
@@ -1783,6 +1785,7 @@
       updateFirstYearNavState();
     }
 
+    renderSidebarIcons();
     updateSidebarVersionDisplay();
     syncShellToggles();
   };

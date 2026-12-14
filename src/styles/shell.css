@@ -715,16 +715,64 @@ body.with-custom-shell.cd-sidebar-hidden #cd-sidebar {
   position: absolute;
   left: 0;
   width: 253.5px;
-  top: 75%;
-  bottom: 42px;
+  bottom: 0;
+  height: 18px;
   pointer-events: none;
-  background-image: linear-gradient(to bottom, transparent, var(--col-pri-nav) 90%);
+  background-image: linear-gradient(to bottom, transparent, var(--col-pri-nav));
+}
+
+/* Sidebar brand header */
+#cd-sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 16px 18px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--col-out-nav) 75%, transparent);
+  box-sizing: border-box;
+}
+
+#cd-sidebar-logo {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: var(--filter-sidebar-logo, var(--filter-titlebar-icon, none));
+}
+
+#cd-sidebar-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+#cd-sidebar-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.15;
+  color: var(--col-head-text);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+#cd-version-info {
+  font-size: 0.66rem;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  color: var(--col-sec-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cd-nav {
   display: flex;
   flex-direction: column;
-  padding: 12px 0 28px 0;
+  gap: 1px;
+  padding: 10px 10px 10px;
   overflow-y: auto;
   flex: 1;
   min-height: 0;
@@ -732,33 +780,79 @@ body.with-custom-shell.cd-sidebar-hidden #cd-sidebar {
 }
 
 .nav-group {
-  padding: 14px 24px 6px 24px;
-  font-size: 0.72rem;
+  padding: 12px 12px 5px;
+  font-size: 0.67rem;
   font-weight: 700;
   text-transform: uppercase;
   color: var(--col-sec-text);
-  letter-spacing: 0.5px;
+  letter-spacing: 0.11em;
+  opacity: 0.9;
+}
+
+.nav-group:first-child {
+  padding-top: 2px;
+}
+
+.nav-group:not(:first-child) {
+  margin-top: 2px;
+  padding-top: 11px;
+  border-top: 1px solid color-mix(in srgb, var(--col-out-nav) 55%, transparent);
 }
 
 .cd-nav a {
-  padding: 9px 24px;
-  padding-left: 40px !important;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 11px;
+  border: 1px solid transparent;
+  border-radius: 9px;
   color: var(--col-pri-text);
   text-decoration: none;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   font-weight: 500;
-  border-left: 3px solid transparent;
-  transition: background-color 0.15s, color 0.15s;
+  line-height: 1.3;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.cd-nav a:hover, .cd-nav a.active {
-  background-color: var(--col-sec-nav);
+.cd-nav a:hover {
+  background-color: color-mix(in srgb, var(--col-head-text) 7%, transparent);
   color: var(--col-hi-text);
-  border-left: 3px solid var(--col-accent);
 }
 
 .cd-nav a.active {
-  pointer-events: none;
+  background-color: color-mix(in srgb, var(--col-accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--col-accent) 55%, transparent);
+  color: var(--col-accent);
+}
+
+.cd-nav-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--col-sec-text);
+  transition: color 0.15s ease;
+}
+
+.cd-nav-icon svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.cd-nav a:hover .cd-nav-icon,
+.cd-nav a.active .cd-nav-icon {
+  color: var(--col-accent);
+}
+
+.cd-nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .nav-group.cd-nav-disabled,
@@ -775,27 +869,9 @@ body.with-custom-shell.cd-sidebar-hidden #cd-sidebar {
   border-radius: 4px;
 }
 
-/* Bottom Sidebar Version Footer */
+/* Sidebar footer is kept as a mount marker; version now lives in the header. */
 #cd-sidebar-footer {
-  height: 42px;
-  flex-shrink: 0;
-  padding: 0 16px;
-  background-color: transparent;
-  border-top: 1px solid var(--col-out-nav);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  user-select: none;
-}
-
-#cd-version-info {
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--col-sec-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: none !important;
 }
 
 /* Modal/backdrop baseline. Runtime modal handling marks active portal nodes. */

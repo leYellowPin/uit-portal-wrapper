@@ -1,51 +1,73 @@
 <aside id="cd-sidebar">
+  <div id="cd-sidebar-header">
+    <img id="cd-sidebar-logo" alt="UIT" />
+    <div id="cd-sidebar-brand">
+      <span id="cd-sidebar-title">CỔNG THÔNG TIN</span>
+      <span id="cd-version-info"></span>
+    </div>
+  </div>
+
   <nav class="cd-nav">
     <div class="nav-group">TỔNG QUAN</div>
-    <a href="/trang-chu">Trang chủ</a>
-    <a href="/sinh-vien/ho-so">Hồ sơ cá nhân</a>
+    <a href="/trang-chu" data-nav-key="trang-chu">
+      <span class="cd-nav-icon" data-icon="home"></span>
+      <span class="cd-nav-label">Trang chủ</span>
+    </a>
+    <a href="/sinh-vien/ho-so" data-nav-key="ho-so">
+      <span class="cd-nav-icon" data-icon="user"></span>
+      <span class="cd-nav-label">Hồ sơ cá nhân</span>
+    </a>
 
     <div class="nav-group">HỌC VỤ</div>
-    <a href="/sinh-vien/tkb">Thời khóa biểu</a>
-    <a href="/sinh-vien/lich-sinh-hoat">Lịch sinh hoạt</a>
-    <a href="/sinh-vien/bang-diem">Bảng điểm</a>
-    <a href="/sinh-vien/diem-ren-luyen">Điểm rèn luyện</a>
+    <a href="/sinh-vien/tkb" data-nav-key="tkb" data-match="/sinh-vien/tkb">
+      <span class="cd-nav-icon" data-icon="calendar"></span>
+      <span class="cd-nav-label">Thời khóa biểu</span>
+    </a>
+    <a href="/sinh-vien/lich-sinh-hoat" data-nav-key="lich-sinh-hoat">
+      <span class="cd-nav-icon" data-icon="users"></span>
+      <span class="cd-nav-label">Lớp sinh hoạt</span>
+    </a>
+    <a href="/sinh-vien/bang-diem" data-nav-key="bang-diem" data-match="/sinh-vien/bang-diem,/sinh-vien/diem-ren-luyen,/sinh-vien/xin-bang-diem">
+      <span class="cd-nav-icon" data-icon="chart"></span>
+      <span class="cd-nav-label">Kết quả học tập</span>
+    </a>
+    <a href="/sinh-vien/lich-thi" data-nav-key="thi-cu" data-match="/sinh-vien/lich-thi,/sinh-vien/hoan-thi,/sinh-vien/phuc-khao,/sinh-vien/lich-coi-thi">
+      <span class="cd-nav-icon" data-icon="clipboard-check"></span>
+      <span class="cd-nav-label">Thi cử</span>
+    </a>
+    <a href="/sinh-vien/tot-nghiep" data-nav-key="tot-nghiep" data-match="/sinh-vien/tot-nghiep,/sinh-vien/khoa-luan" data-first-year-disabled="1">
+      <span class="cd-nav-icon" data-icon="graduation-cap"></span>
+      <span class="cd-nav-label">Tốt nghiệp</span>
+    </a>
+    <a href="/sinh-vien/de-tai-sinh-vien" data-nav-key="nghien-cuu-khoa-hoc" data-match="/sinh-vien/de-tai-sinh-vien,/sinh-vien/bai-bao-khoa-hoc">
+      <span class="cd-nav-icon" data-icon="flask"></span>
+      <span class="cd-nav-label">Nghiên cứu khoa học</span>
+    </a>
 
-    <div class="nav-group">THI CỬ</div>
-    <a href="/sinh-vien/lich-thi">Lịch thi</a>
-    <a href="/sinh-vien/hoan-thi">Hoãn thi & Thi lại</a>
-    <a href="/sinh-vien/phuc-khao">Phúc khảo điểm</a>
-    <a href="/sinh-vien/lich-coi-thi">Lịch coi thi</a>
+    <div class="nav-group">HÀNH CHÍNH</div>
+    <a href="/sinh-vien/hoc-phi" data-nav-key="tai-chinh" data-match="/sinh-vien/hoc-phi,/sinh-vien/gia-han-hoc-phi,/sinh-vien/hoc-bong">
+      <span class="cd-nav-icon" data-icon="wallet"></span>
+      <span class="cd-nav-label">Tài chính</span>
+    </a>
+    <a href="/sinh-vien/giay-xac-nhan" data-nav-key="dich-vu-sinh-vien" data-match="/sinh-vien/giay-xac-nhan,/sinh-vien/xac-nhan-chung-chi,/sinh-vien/gui-xe,/sinh-vien/ngoai-tru,/sinh-vien/thoi-hoc-bao-luu">
+      <span class="cd-nav-icon" data-icon="folder"></span>
+      <span class="cd-nav-label">Dịch vụ sinh viên</span>
+    </a>
+    <a href="/sinh-vien/bao-hiem" data-nav-key="y-te-bao-hiem" data-match="/sinh-vien/bao-hiem,/sinh-vien/kham-suc-khoe">
+      <span class="cd-nav-icon" data-icon="heart-pulse"></span>
+      <span class="cd-nav-label">Y tế và bảo hiểm</span>
+    </a>
 
-    <div class="nav-group">TÀI CHÍNH</div>
-    <a href="/sinh-vien/hoc-phi">Học phí</a>
-    <a href="/sinh-vien/gia-han-hoc-phi">Gia hạn học phí</a>
-    <a href="/sinh-vien/hoc-bong">Học bổng</a>
-
-    <div class="nav-group">TỐT NGHIỆP</div>
-    <a href="/sinh-vien/khoa-luan">Khóa luận tốt nghiệp</a>
-    <a href="/sinh-vien/tot-nghiep">Đăng ký xét tốt nghiệp</a>
-
-    <div class="nav-group">YÊU CẦU GIẤY TỜ</div>
-    <a href="/sinh-vien/giay-xac-nhan">Giấy xác nhận</a>
-    <a href="/sinh-vien/xac-nhan-chung-chi">Chứng chỉ</a>
-    <a href="/sinh-vien/xin-bang-diem">Bảng điểm</a>
-    <a href="/sinh-vien/gui-xe">Gửi xe</a>
-    <a href="/sinh-vien/ngoai-tru">Ngoại trú & tạm trú</a>
-    <a href="/sinh-vien/kham-suc-khoe">Khám sức khỏe</a>
-    <a href="/sinh-vien/thoi-hoc-bao-luu">Thôi học / Bảo lưu</a>
-    <a href="/sinh-vien/bao-hiem">Bảo hiểm</a>
-
-    <div class="nav-group">NGHIÊN CỨU KHOA HỌC</div>
-    <a href="/sinh-vien/de-tai-sinh-vien">Đề tài sinh viên</a>
-    <a href="/sinh-vien/bai-bao-khoa-hoc">Bài báo khoa học</a>
-
-    <div class="nav-group">KHÁC</div>
-    <a href="/khao-sat">Khảo sát</a>
-    <a href="/sinh-vien/dang-vien">Đảng viên</a>
-    <a href="/sinh-vien/ho-tro">Hỗ trợ</a>
-    <br><br><br>
+    <div class="nav-group">TIỆN ÍCH</div>
+    <a href="/khao-sat" data-nav-key="khao-sat">
+      <span class="cd-nav-icon" data-icon="clipboard-list"></span>
+      <span class="cd-nav-label">Phiếu khảo sát</span>
+    </a>
+    <a href="/sinh-vien/ho-tro" data-nav-key="ho-tro">
+      <span class="cd-nav-icon" data-icon="life-buoy"></span>
+      <span class="cd-nav-label">Hỗ trợ</span>
+    </a>
   </nav>
-  <div id="cd-sidebar-footer">
-    <span id="cd-version-info"></span>
-  </div>
+
+  <div id="cd-sidebar-footer" hidden></div>
 </aside>

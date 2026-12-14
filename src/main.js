@@ -705,7 +705,28 @@ function getNativePopupWindowOptions(parentWindow) {
 
 const BRAND_WHITE_BASE64 = readImageBase64('assets/uit-logo-white.png');
 
+const NAV_ICON_FILES = {
+  home: 'assets/icons/home.svg',
+  user: 'assets/icons/user.svg',
+  calendar: 'assets/icons/calendar.svg',
+  users: 'assets/icons/users.svg',
+  chart: 'assets/icons/chart.svg',
+  'clipboard-check': 'assets/icons/clipboard-check.svg',
+  'graduation-cap': 'assets/icons/graduation-cap.svg',
+  flask: 'assets/icons/flask.svg',
+  wallet: 'assets/icons/wallet.svg',
+  folder: 'assets/icons/folder.svg',
+  'heart-pulse': 'assets/icons/heart-pulse.svg',
+  'clipboard-list': 'assets/icons/clipboard-list.svg',
+  'life-buoy': 'assets/icons/life-buoy.svg'
+};
+
+const NAV_ICONS = Object.fromEntries(
+  Object.entries(NAV_ICON_FILES).map(([name, file]) => [name, readAsset(file)])
+);
+
 const ASSETS = {
+  navIcons: NAV_ICONS,
   titlebarHtml: readAsset('layouts/titlebar.html'),
   bootCurtainHtml: readAsset('layouts/boot-curtain.html'),
   shellHtml: readAsset('layouts/shell.html'),
@@ -1001,6 +1022,7 @@ function getEarlyBootstrapScript(useCustomShell, themeState = null) {
   return `
     (() => {
       if (!window.__UIT_BRAND__)             { window.__UIT_BRAND__ = ${JSON.stringify(BRAND_WHITE_BASE64)}; }
+      if (!window.__UIT_NAV_ICONS__)         { window.__UIT_NAV_ICONS__ = ${JSON.stringify(ASSETS.navIcons)}; }
       if (!window.__UIT_TITLEBAR_HTML__)     { window.__UIT_TITLEBAR_HTML__ = ${JSON.stringify(ASSETS.titlebarHtml)}; }
       if (!window.__UIT_BOOT_CURTAIN_HTML__) { window.__UIT_BOOT_CURTAIN_HTML__ = ${JSON.stringify(ASSETS.bootCurtainHtml)}; }
       if (!window.__UIT_DEFAULT_SETTINGS__)  { window.__UIT_DEFAULT_SETTINGS__ = ${JSON.stringify(DEFAULT_SETTINGS)}; }
@@ -1734,6 +1756,7 @@ function injectCustomUI(webContents) {
       if (!window.__UIT_TKB_HTML__)          { window.__UIT_TKB_HTML__ = ${JSON.stringify(ASSETS.tkbHtml)}; }
       if (!window.__UIT_DIEM_REN_LUYEN_HTML__) { window.__UIT_DIEM_REN_LUYEN_HTML__ = ${JSON.stringify(ASSETS.diemRenLuyenHtml)}; }
       if (!window.__UIT_BRAND__)             { window.__UIT_BRAND__ = ${JSON.stringify(BRAND_WHITE_BASE64)}; }
+      if (!window.__UIT_NAV_ICONS__)         { window.__UIT_NAV_ICONS__ = ${JSON.stringify(ASSETS.navIcons)}; }
       if (!window.__UIT_APP_VERSION__)       { window.__UIT_APP_VERSION__ = ${JSON.stringify(appVersion)}; }
       if (!window.__UIT_SEARCH_ITEMS__)      { window.__UIT_SEARCH_ITEMS__ = ${JSON.stringify(ASSETS.searchItems)}; }
       if (!window.__UIT_SUBJECT_COLORS__)    { window.__UIT_SUBJECT_COLORS__ = ${JSON.stringify(ASSETS.subjectColors)}; }
