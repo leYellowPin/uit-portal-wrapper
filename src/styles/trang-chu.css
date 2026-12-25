@@ -843,3 +843,201 @@
 #cd-announcements-content article span {
   color: var(--col-sec-text) !important;
 }
+
+/* MSSV Copyable Pill: default -> hover -> copied */
+.cd-user-meta-pill.is-copyable {
+  cursor: pointer;
+  color: var(--col-pri-text);
+  transition:
+    color 0.16s ease,
+    border-color 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.cd-user-meta-pill.is-copyable:hover,
+.cd-user-meta-pill.is-copyable:focus-visible {
+  color: var(--col-hi-text, #dce6f2);
+  border-color: color-mix(in srgb, var(--col-hi-text, #dce6f2) 35%, var(--col-out-box));
+  background-color: color-mix(in srgb, var(--col-sec-box) 85%, transparent);
+}
+
+.cd-user-meta-pill.is-copyable:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--col-hi-text, #dce6f2) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.cd-user-meta-pill.is-copyable.is-copied {
+  color: #5bdba6;
+  border-color: color-mix(in srgb, #5bdba6 55%, var(--col-out-box));
+  background-color: color-mix(in srgb, #5bdba6 8%, var(--col-sec-box));
+}
+
+.cd-mssv-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0;
+  height: 13px;
+  margin-left: 0;
+  overflow: hidden;
+  opacity: 0;
+  flex-shrink: 0;
+  pointer-events: none;
+  transition:
+    width 0.18s ease,
+    margin-left 0.18s ease,
+    opacity 0.15s ease;
+}
+
+.cd-user-meta-pill.is-copyable:hover .cd-mssv-icon,
+.cd-user-meta-pill.is-copyable:focus-visible .cd-mssv-icon,
+.cd-user-meta-pill.is-copyable.is-copied .cd-mssv-icon {
+  width: 13px;
+  margin-left: 6px;
+  opacity: 1;
+}
+
+.cd-mssv-icon svg {
+  position: absolute;
+  inset: 0;
+  width: 13px;
+  height: 13px;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.cd-mssv-icon .cd-mssv-icon-copy {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.cd-mssv-icon .cd-mssv-icon-check {
+  opacity: 0;
+  transform: scale(0.7);
+}
+
+.cd-user-meta-pill.is-copyable.is-copied .cd-mssv-icon-copy {
+  opacity: 0;
+  transform: scale(0.7);
+}
+
+.cd-user-meta-pill.is-copyable.is-copied .cd-mssv-icon-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Đổi chỗ: Lớp sinh hoạt (trái) -> MSSV (phải), ẩn thẻ Khoa */
+#cd-user-meta .cd-user-meta-pill.is-copyable {
+  order: 2;
+}
+
+#cd-user-meta .cd-user-meta-pill.is-meta-hidden {
+  display: none;
+}
+
+/* Toast thông báo sao chép ở đầu vùng Trang chủ với viền đếm ngược */
+#cd-copy-toast.cd-copy-toast {
+  --cd-toast-green: #3fb950;
+  --cd-toast-duration: 2500ms;
+  --cd-toast-left: 50%;
+
+  position: fixed !important;
+  top: 56px !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: var(--cd-toast-left, 50%) !important;
+  z-index: 2147483640 !important;
+
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: max-content !important;
+  max-width: calc(100vw - 32px) !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 10px 16px !important;
+  border-radius: 10px !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+
+  background-color: var(--col-pri-box, #161b22) !important;
+  border: 1px solid var(--col-out-box, #30363d) !important;
+  color: var(--col-head-text, #f0f6fc) !important;
+  font-family: 'Segoe UI', system-ui, sans-serif !important;
+  font-size: 0.86rem !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  white-space: nowrap !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35) !important;
+
+  pointer-events: none !important;
+  user-select: none !important;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -16px) scale(0.96) !important;
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0.22s;
+}
+
+#cd-copy-toast.cd-copy-toast.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0) scale(1) !important;
+  transition:
+    opacity 0.2s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+
+#cd-copy-toast .cd-copy-toast-icon {
+  display: block !important;
+  width: 16px !important;
+  height: 16px !important;
+  flex-shrink: 0 !important;
+  color: var(--cd-toast-green) !important;
+}
+
+#cd-copy-toast .cd-copy-toast-text {
+  display: inline !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  color: inherit !important;
+}
+
+#cd-copy-toast .cd-copy-toast-border {
+  position: absolute !important;
+  inset: -1px !important;
+  display: block !important;
+  width: calc(100% + 2px) !important;
+  height: calc(100% + 2px) !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+}
+
+#cd-copy-toast .cd-copy-toast-border-rect {
+  fill: none;
+  stroke: var(--cd-toast-green);
+  stroke-width: 2;
+  stroke-linecap: butt;
+  stroke-dasharray: 100 102;
+  stroke-dashoffset: -100;
+}
+
+#cd-copy-toast.is-countdown .cd-copy-toast-border-rect {
+  animation: cd-toast-border-countdown var(--cd-toast-duration) linear forwards;
+}
+
+@keyframes cd-toast-border-countdown {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
