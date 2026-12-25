@@ -865,3 +865,95 @@
 #cd-announcements-content article span {
   color: var(--col-sec-text) !important;
 }
+
+/* MSSV Copyable Pill: default -> hover -> copied */
+.cd-user-meta-pill.is-copyable {
+  cursor: pointer;
+  color: var(--col-pri-text);
+  transition:
+    color 0.16s ease,
+    border-color 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.cd-user-meta-pill.is-copyable:hover,
+.cd-user-meta-pill.is-copyable:focus-visible {
+  color: var(--col-hi-text, #dce6f2);
+  border-color: color-mix(in srgb, var(--col-hi-text, #dce6f2) 35%, var(--col-out-box));
+  background-color: color-mix(in srgb, var(--col-sec-box) 85%, transparent);
+}
+
+.cd-user-meta-pill.is-copyable:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--col-hi-text, #dce6f2) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.cd-user-meta-pill.is-copyable.is-copied {
+  color: #5bdba6;
+  border-color: color-mix(in srgb, #5bdba6 55%, var(--col-out-box));
+  background-color: color-mix(in srgb, #5bdba6 8%, var(--col-sec-box));
+}
+
+.cd-mssv-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0;
+  height: 13px;
+  margin-left: 0;
+  overflow: hidden;
+  opacity: 0;
+  flex-shrink: 0;
+  pointer-events: none;
+  transition:
+    width 0.18s ease,
+    margin-left 0.18s ease,
+    opacity 0.15s ease;
+}
+
+.cd-user-meta-pill.is-copyable:hover .cd-mssv-icon,
+.cd-user-meta-pill.is-copyable:focus-visible .cd-mssv-icon,
+.cd-user-meta-pill.is-copyable.is-copied .cd-mssv-icon {
+  width: 13px;
+  margin-left: 6px;
+  opacity: 1;
+}
+
+.cd-mssv-icon svg {
+  position: absolute;
+  inset: 0;
+  width: 13px;
+  height: 13px;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.cd-mssv-icon .cd-mssv-icon-copy {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.cd-mssv-icon .cd-mssv-icon-check {
+  opacity: 0;
+  transform: scale(0.7);
+}
+
+.cd-user-meta-pill.is-copyable.is-copied .cd-mssv-icon-copy {
+  opacity: 0;
+  transform: scale(0.7);
+}
+
+.cd-user-meta-pill.is-copyable.is-copied .cd-mssv-icon-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Đổi chỗ: Lớp sinh hoạt (trái) -> MSSV (phải), ẩn thẻ Khoa */
+#cd-user-meta .cd-user-meta-pill.is-copyable {
+  order: 2;
+}
+
+#cd-user-meta .cd-user-meta-pill.is-meta-hidden {
+  display: none;
+}
+
