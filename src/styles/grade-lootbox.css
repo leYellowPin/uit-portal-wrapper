@@ -25,7 +25,6 @@
 }
 
 .cd-fun-lootbox-btn:hover {
-  border-color: var(--col-accent);
   background-color: color-mix(in srgb, var(--col-accent) 12%, var(--col-sec-box));
   color: var(--col-hi-text);
 }

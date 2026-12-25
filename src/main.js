@@ -718,7 +718,25 @@ const NAV_ICON_FILES = {
   folder: 'assets/icons/folder.svg',
   'heart-pulse': 'assets/icons/heart-pulse.svg',
   'clipboard-list': 'assets/icons/clipboard-list.svg',
-  'life-buoy': 'assets/icons/life-buoy.svg'
+  'life-buoy': 'assets/icons/life-buoy.svg',
+  award: 'assets/icons/award.svg',
+  'calendar-check': 'assets/icons/calendar-check.svg',
+  'calendar-clock': 'assets/icons/calendar-clock.svg',
+  'file-search': 'assets/icons/file-search.svg',
+  eye: 'assets/icons/eye.svg',
+  clock: 'assets/icons/clock.svg',
+  gift: 'assets/icons/gift.svg',
+  'book-open': 'assets/icons/book-open.svg',
+  'file-text': 'assets/icons/file-text.svg',
+  'badge-check': 'assets/icons/badge-check.svg',
+  'file-spreadsheet': 'assets/icons/file-spreadsheet.svg',
+  car: 'assets/icons/car.svg',
+  'map-pin': 'assets/icons/map-pin.svg',
+  stethoscope: 'assets/icons/stethoscope.svg',
+  'pause-circle': 'assets/icons/pause-circle.svg',
+  'shield-check': 'assets/icons/shield-check.svg',
+  newspaper: 'assets/icons/newspaper.svg',
+  flag: 'assets/icons/flag.svg'
 };
 
 const NAV_ICONS = Object.fromEntries(
@@ -765,14 +783,14 @@ function getGlobalTitlebarCss() {
       right: 0 !important;
       height: 36px !important;
       background-color: var(--col-titlebar-bg, var(--col-pri-nav, #161b22)) !important;
-      border-bottom: 1px solid var(--col-titlebar-border, var(--col-out-nav, #30363d)) !important;
+      border-bottom: none !important;
       box-shadow: var(--shadow-titlebar, var(--shadow-nav, none)) !important;
       color: var(--col-titlebar-text, var(--col-head-text, #f0f6fc)) !important;
-      display: grid !important;
-      grid-template-columns: 1fr auto 1fr !important;
+      display: flex !important;
       align-items: center !important;
-      column-gap: 12px !important;
-      padding: 0 138px 0 14px !important;
+      justify-content: space-between !important;
+      gap: 10px !important;
+      padding: 0 138px 0 10px !important;
       z-index: 2147483647 !important;
       box-sizing: border-box !important;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif !important;
@@ -781,24 +799,39 @@ function getGlobalTitlebarCss() {
     }
 
     #cd-titlebar-left {
-      grid-column: 1 !important;
       display: flex !important;
       align-items: center !important;
-      gap: 10px !important;
+      gap: 2px !important;
       min-width: 0 !important;
-      justify-self: start !important;
+      max-width: 100% !important;
+      overflow: hidden !important;
+    }
+
+    #cd-titlebar-brand {
+      display: none !important;
+      align-items: center !important;
+      gap: 8px !important;
+      min-width: 0 !important;
+      margin-left: 8px !important;
+      padding-left: 10px !important;
+      border-left: 1px solid color-mix(in srgb, var(--col-out-nav, #30363d) 70%, transparent) !important;
+      overflow: hidden !important;
+    }
+
+    html.uit-webview-active #cd-titlebar-brand {
+      display: flex !important;
     }
 
     #cd-titlebar-icon {
-      width: 18px !important;
-      height: 18px !important;
+      width: 16px !important;
+      height: 16px !important;
       object-fit: contain !important;
       flex-shrink: 0 !important;
       filter: var(--filter-titlebar-icon, none) !important;
     }
 
     #cd-titlebar-title {
-      font-size: 0.82rem !important;
+      font-size: 0.78rem !important;
       font-weight: 600 !important;
       letter-spacing: 0.2px !important;
       color: var(--col-titlebar-text, var(--col-head-text, #f0f6fc)) !important;
@@ -808,23 +841,21 @@ function getGlobalTitlebarCss() {
     }
 
     #cd-titlebar-controls {
-      grid-column: 3 !important;
-      margin-left: 0 !important;
-      justify-self: end !important;
+      margin-left: auto !important;
       height: 100% !important;
       display: flex !important;
-      align-items: stretch !important;
-      gap: 0 !important;
+      align-items: center !important;
+      gap: 2px !important;
       flex-shrink: 0 !important;
       -webkit-app-region: no-drag !important;
     }
 
     .cd-titlebar-btn {
-      width: 46px !important;
-      height: 100% !important;
+      width: 32px !important;
+      height: 28px !important;
       background-color: var(--col-titlebar-btn-bg, transparent) !important;
-      border: none !important;
-      border-radius: 0 !important;
+      border: 1px solid transparent !important;
+      border-radius: 8px !important;
       outline: none !important;
       box-shadow: none !important;
       padding: 0 !important;
@@ -835,7 +866,7 @@ function getGlobalTitlebarCss() {
       flex-shrink: 0 !important;
       color: var(--col-titlebar-btn-text, var(--col-sec-text, #8b949e)) !important;
       cursor: pointer !important;
-      transition: background-color 0.15s ease, color 0.15s ease !important;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
       -webkit-app-region: no-drag !important;
     }
 
@@ -848,15 +879,37 @@ function getGlobalTitlebarCss() {
       transition: color 0.15s ease, stroke 0.15s ease !important;
     }
 
-    .cd-titlebar-btn:hover {
+    .cd-titlebar-btn:hover,
+    .cd-titlebar-btn[aria-expanded="true"] {
       background-color: var(--col-titlebar-btn-hover-bg, color-mix(in srgb, var(--col-head-text, #f0f6fc) 10%, transparent)) !important;
-      border: none !important;
+      border-color: color-mix(in srgb, var(--col-out-nav, #30363d) 55%, transparent) !important;
       color: var(--col-titlebar-btn-hover-text, var(--col-head-text, #f0f6fc)) !important;
     }
 
     .cd-titlebar-btn:active {
       background-color: var(--col-titlebar-btn-active-bg, color-mix(in srgb, var(--col-head-text, #f0f6fc) 16%, transparent)) !important;
       color: var(--col-titlebar-btn-active-text, var(--col-hi-text, #ffffff)) !important;
+    }
+
+    .cd-titlebar-btn-inert {
+      opacity: 0.7 !important;
+    }
+
+    .cd-titlebar-btn-inert:hover {
+      opacity: 1 !important;
+    }
+
+    body.cd-sidebar-hidden #cd-toggle-sidebar-btn {
+      color: var(--col-titlebar-btn-toggled, var(--col-accent, #58a6ff)) !important;
+      background-color: color-mix(in srgb, var(--col-accent, #58a6ff) 12%, transparent) !important;
+      border-color: color-mix(in srgb, var(--col-accent, #58a6ff) 35%, transparent) !important;
+    }
+
+    @media (max-width: 1080px) {
+      #cd-translate-btn,
+      #cd-help-btn {
+        display: none !important;
+      }
     }
 
     html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-theme-menu-wrap,

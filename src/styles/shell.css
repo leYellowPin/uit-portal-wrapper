@@ -45,14 +45,14 @@ body.with-custom-shell *::-webkit-scrollbar-thumb,
   right: 0 !important;
   height: 36px !important;
   background-color: var(--col-titlebar-bg, var(--col-pri-nav)) !important;
-  border-bottom: 1px solid var(--col-titlebar-border, var(--col-out-nav)) !important;
+  border-bottom: none !important;
   box-shadow: var(--shadow-titlebar, var(--shadow-nav, none)) !important;
   color: var(--col-titlebar-text, var(--col-head-text)) !important;
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 12px !important;
-  padding: 0 138px 0 14px !important;
+  gap: 10px !important;
+  padding: 0 138px 0 10px !important;
   z-index: 2147483647 !important;
   box-sizing: border-box !important;
   font-family: 'Segoe UI', system-ui, sans-serif !important;
@@ -63,23 +63,38 @@ body.with-custom-shell *::-webkit-scrollbar-thumb,
 #cd-titlebar-left {
   display: flex !important;
   align-items: center !important;
-  gap: 10px !important;
+  gap: 2px !important;
   flex: 0 1 auto !important;
   min-width: 0 !important;
   max-width: 100% !important;
   overflow: hidden !important;
 }
 
+#cd-titlebar-brand {
+  display: none !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  margin-left: 8px !important;
+  padding-left: 10px !important;
+  border-left: 1px solid color-mix(in srgb, var(--col-out-nav) 70%, transparent) !important;
+  overflow: hidden !important;
+}
+
+html.uit-webview-active #cd-titlebar-brand {
+  display: flex !important;
+}
+
 #cd-titlebar-icon {
-  width: 18px !important;
-  height: 18px !important;
+  width: 16px !important;
+  height: 16px !important;
   object-fit: contain !important;
   flex-shrink: 0 !important;
   filter: var(--filter-titlebar-icon, none) !important;
 }
 
 #cd-titlebar-title {
-  font-size: 0.82rem !important;
+  font-size: 0.78rem !important;
   font-weight: 600 !important;
   letter-spacing: 0.2px !important;
   color: var(--col-titlebar-text, var(--col-head-text)) !important;
@@ -97,9 +112,11 @@ body.with-custom-shell *::-webkit-scrollbar-thumb,
   -webkit-app-region: no-drag !important;
 }
 
-#cd-webview-nav-controls[hidden],
+#cd-webview-nav-controls[hidden] {
+  display: none !important;
+}
+
 html.uit-webview-active #cd-toggle-sidebar-btn,
-html.uit-webview-active #cd-refresh-btn,
 html.uit-webview-active #cd-search-wrap,
 html.uit-webview-active #cd-search-toggle-btn {
   display: none !important;
@@ -115,8 +132,8 @@ html.uit-webview-active #cd-search-toggle-btn {
   top: 0 !important;
   left: 50% !important;
   transform: translateX(-50%) !important;
-  width: clamp(180px, 34vw, 460px) !important;
-  max-width: calc(100% - 668px) !important;
+  width: clamp(180px, 34vw, 480px) !important;
+  max-width: calc(100% - 600px) !important;
   min-width: 0 !important;
   height: 100% !important;
   margin: 0 !important;
@@ -128,7 +145,9 @@ html.uit-webview-active #cd-search-toggle-btn {
 
 #cd-search-icon {
   position: absolute !important;
-  left: 12px !important;
+  left: 11px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
   width: 14px !important;
   height: 14px !important;
   color: var(--col-titlebar-search-icon, var(--col-sec-text)) !important;
@@ -139,31 +158,31 @@ html.uit-webview-active #cd-search-toggle-btn {
 #cd-search-input {
   width: 100% !important;
   min-width: 0 !important;
-  height: 100% !important;
-  background-color: var(--col-titlebar-search-bg, transparent) !important;
+  height: 28px !important;
+  background-color: var(--col-titlebar-search-bg, color-mix(in srgb, var(--col-head-text) 8%, transparent)) !important;
   color: var(--col-titlebar-search-text, var(--col-sec-text)) !important;
-  border: none !important;
-  border-radius: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
   box-shadow: none !important;
-  padding: 0 12px 0 34px !important;
+  padding: 0 76px 0 32px !important;
   font-family: 'Segoe UI', system-ui, sans-serif !important;
   font-size: 0.8rem !important;
   font-weight: 500 !important;
-  line-height: 36px !important;
+  line-height: 1 !important;
   outline: none !important;
   box-sizing: border-box !important;
-  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease !important;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
   -webkit-app-region: no-drag !important;
 }
 
 #cd-search-input::placeholder {
   color: var(--col-titlebar-search-placeholder, var(--col-sec-text)) !important;
-  opacity: 0.85 !important;
+  opacity: 0.8 !important;
   transition: color 0.15s ease !important;
 }
 
 #cd-search-wrap:hover #cd-search-input {
-  background-color: var(--col-titlebar-search-hover-bg, color-mix(in srgb, var(--col-head-text) 10%, transparent)) !important;
+  background-color: var(--col-titlebar-search-hover-bg, color-mix(in srgb, var(--col-head-text) 11%, transparent)) !important;
   color: var(--col-titlebar-search-hover-text, var(--col-head-text)) !important;
 }
 
@@ -173,13 +192,49 @@ html.uit-webview-active #cd-search-toggle-btn {
 }
 
 #cd-search-input:focus {
-  background-color: var(--col-titlebar-search-focus-bg, color-mix(in srgb, var(--col-head-text) 14%, transparent)) !important;
+  background-color: var(--col-titlebar-search-focus-bg, color-mix(in srgb, var(--col-head-text) 13%, transparent)) !important;
   color: var(--col-titlebar-search-focus-text, var(--col-hi-text)) !important;
-  box-shadow: inset 0 -2px 0 var(--col-titlebar-search-focus-accent, var(--col-accent)) !important;
+  border-color: color-mix(in srgb, var(--col-accent) 55%, transparent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--col-accent) 16%, transparent) !important;
 }
 
 #cd-search-wrap:focus-within #cd-search-icon {
   color: var(--col-titlebar-search-focus-accent, var(--col-accent)) !important;
+}
+
+#cd-search-hints {
+  position: absolute !important;
+  right: 7px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  pointer-events: none !important;
+  opacity: 0.85 !important;
+  transition: opacity 0.15s ease !important;
+}
+
+#cd-search-hints kbd {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 17px !important;
+  height: 16px !important;
+  padding: 0 4px !important;
+  border-radius: 4px !important;
+  border: 1px solid color-mix(in srgb, var(--col-out-nav) 85%, transparent) !important;
+  background-color: color-mix(in srgb, var(--col-head-text) 8%, transparent) !important;
+  color: var(--col-sec-text) !important;
+  font-family: 'Segoe UI', system-ui, sans-serif !important;
+  font-size: 0.57rem !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+}
+
+#cd-search-wrap:focus-within #cd-search-hints {
+  opacity: 0 !important;
 }
 
 #cd-search-results {
@@ -195,7 +250,7 @@ html.uit-webview-active #cd-search-toggle-btn {
   -webkit-app-region: no-drag !important;
 }
 
-/* Switch to compact search toggle before calc(100% - 668px) gets too narrow */
+/* Switch to compact search toggle before the centered input gets too narrow */
 @media (max-width: 780px) {
   #cd-search-toggle-btn {
     display: inline-flex !important;
@@ -286,7 +341,7 @@ html.uit-webview-active #cd-search-toggle-btn {
   position: relative !important;
   height: 100% !important;
   display: inline-flex !important;
-  align-items: stretch !important;
+  align-items: center !important;
   -webkit-app-region: no-drag !important;
 }
 
@@ -516,18 +571,18 @@ html.uit-webview-active #cd-search-toggle-btn {
   margin-left: auto !important;
   height: 100% !important;
   display: flex !important;
-  align-items: stretch !important;
-  gap: 0 !important;
+  align-items: center !important;
+  gap: 2px !important;
   flex-shrink: 0 !important;
   -webkit-app-region: no-drag !important;
 }
 
 .cd-titlebar-btn {
-  width: 46px !important;
-  height: 100% !important;
+  width: 32px !important;
+  height: 28px !important;
   background-color: var(--col-titlebar-btn-bg, transparent) !important;
-  border: none !important;
-  border-radius: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
   outline: none !important;
   box-shadow: none !important;
   padding: 0 !important;
@@ -538,7 +593,7 @@ html.uit-webview-active #cd-search-toggle-btn {
   flex-shrink: 0 !important;
   color: var(--col-titlebar-btn-text, var(--col-sec-text)) !important;
   cursor: pointer !important;
-  transition: background-color 0.15s ease, color 0.15s ease !important;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
   -webkit-app-region: no-drag !important;
 }
 
@@ -554,7 +609,6 @@ html.uit-webview-active #cd-search-toggle-btn {
 .cd-titlebar-btn:hover,
 .cd-titlebar-btn[aria-expanded="true"] {
   background-color: var(--col-titlebar-btn-hover-bg, color-mix(in srgb, var(--col-head-text) 10%, transparent)) !important;
-  border: none !important;
   color: var(--col-titlebar-btn-hover-text, var(--col-head-text)) !important;
 }
 
@@ -563,8 +617,25 @@ html.uit-webview-active #cd-search-toggle-btn {
   color: var(--col-titlebar-btn-active-text, var(--col-hi-text)) !important;
 }
 
+.cd-titlebar-btn-inert {
+  opacity: 0.7 !important;
+}
+
+.cd-titlebar-btn-inert:hover {
+  opacity: 1 !important;
+}
+
 body.cd-sidebar-hidden #cd-toggle-sidebar-btn {
   color: var(--col-titlebar-btn-toggled, var(--col-accent)) !important;
+  background-color: color-mix(in srgb, var(--col-accent) 12%, transparent) !important;
+  border-color: color-mix(in srgb, var(--col-accent) 35%, transparent) !important;
+}
+
+@media (max-width: 1080px) {
+  #cd-translate-btn,
+  #cd-help-btn {
+    display: none !important;
+  }
 }
 
 html:not(.uit-custom-shell):not(:has(body.with-custom-shell)) #cd-theme-menu-wrap,
@@ -692,7 +763,7 @@ body:not(.is-drl) #cd-drl-view {
   bottom: 0;
   width: 260px;
   background-color: var(--col-pri-nav);
-  border-right: 1px solid var(--col-out-nav);
+  border-right: none;
   box-shadow: var(--shadow-nav, none);
   display: flex;
   flex-direction: column;
@@ -710,31 +781,20 @@ body.with-custom-shell.cd-sidebar-hidden #cd-sidebar {
   pointer-events: none;
 }
 
-#cd-sidebar::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  width: 253.5px;
-  bottom: 0;
-  height: 18px;
-  pointer-events: none;
-  background-image: linear-gradient(to bottom, transparent, var(--col-pri-nav));
-}
-
 /* Sidebar brand header */
 #cd-sidebar-header {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   flex-shrink: 0;
-  padding: 16px 18px 14px;
-  border-bottom: 1px solid color-mix(in srgb, var(--col-out-nav) 75%, transparent);
+  padding: 16px 14px 13px;
+  border-bottom: 1px solid color-mix(in srgb, var(--col-out-nav) 70%, transparent);
   box-sizing: border-box;
 }
 
 #cd-sidebar-logo {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   object-fit: contain;
   flex-shrink: 0;
   filter: var(--filter-sidebar-logo, var(--filter-titlebar-icon, none));
@@ -743,14 +803,14 @@ body.with-custom-shell.cd-sidebar-hidden #cd-sidebar {
 #cd-sidebar-brand {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
 
 #cd-sidebar-title {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   line-height: 1.15;
   color: var(--col-head-text);
   text-transform: uppercase;
@@ -758,7 +818,7 @@ body.with-custom-shell.cd-sidebar-hidden #cd-sidebar {
 }
 
 #cd-version-info {
-  font-size: 0.66rem;
+  font-size: 0.65rem;
   font-weight: 500;
   line-height: 1.25;
   letter-spacing: 0.01em;
@@ -772,7 +832,7 @@ body.with-custom-shell.cd-sidebar-hidden #cd-sidebar {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 10px 10px 10px;
+  padding: 9px 9px 12px;
   overflow-y: auto;
   flex: 1;
   min-height: 0;
@@ -780,23 +840,25 @@ body.with-custom-shell.cd-sidebar-hidden #cd-sidebar {
 }
 
 .nav-group {
-  padding: 12px 12px 5px;
-  font-size: 0.67rem;
+  display: flex;
+  align-items: center;
+  padding: 13px 12px 5px;
+  font-size: 0.64rem;
   font-weight: 700;
   text-transform: uppercase;
   color: var(--col-sec-text);
-  letter-spacing: 0.11em;
-  opacity: 0.9;
+  letter-spacing: 0.12em;
+  opacity: 0.95;
 }
 
 .nav-group:first-child {
-  padding-top: 2px;
+  padding-top: 3px;
 }
 
 .nav-group:not(:first-child) {
   margin-top: 2px;
-  padding-top: 11px;
-  border-top: 1px solid color-mix(in srgb, var(--col-out-nav) 55%, transparent);
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--col-out-nav) 50%, transparent);
 }
 
 .cd-nav a {
@@ -804,12 +866,12 @@ body.with-custom-shell.cd-sidebar-hidden #cd-sidebar {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 11px;
+  padding: 8px 10px;
   border: 1px solid transparent;
   border-radius: 9px;
   color: var(--col-pri-text);
   text-decoration: none;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 500;
   line-height: 1.3;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
@@ -821,9 +883,10 @@ body.with-custom-shell.cd-sidebar-hidden #cd-sidebar {
 }
 
 .cd-nav a.active {
-  background-color: color-mix(in srgb, var(--col-accent) 10%, transparent);
-  border-color: color-mix(in srgb, var(--col-accent) 55%, transparent);
+  background-color: color-mix(in srgb, var(--col-accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--col-accent) 48%, transparent);
   color: var(--col-accent);
+  font-weight: 600;
 }
 
 .cd-nav-icon {
@@ -843,7 +906,9 @@ body.with-custom-shell.cd-sidebar-hidden #cd-sidebar {
   display: block;
 }
 
-.cd-nav a:hover .cd-nav-icon,
+.cd-nav a:hover .cd-nav-icon{
+  color: var(--col-pri-text);
+}
 .cd-nav a.active .cd-nav-icon {
   color: var(--col-accent);
 }
@@ -1067,7 +1132,6 @@ body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titleba
 body.with-custom-shell:not(.is-trang-chu) > div:not(#cd-sidebar):not(#cd-titlebar):not([role="status"]) [role="tab"]:not(#cd-tkb-view):not(#cd-tkb-view *)[aria-selected="true"] {
   background-color: var(--col-pri-box) !important;
   color: var(--col-accent) !important;
-  border-color: var(--col-out-box) !important;
 }
 
 /* Typography */
@@ -1277,13 +1341,11 @@ body.cd-route-loading #cd-drl-view {
 
 #cd-trang-chu-view .cd-shortcut-icon-box {
   background-color: var(--col-pri-widget, var(--col-sec-box));
-  border: 1px solid var(--col-out-box);
   box-shadow: var(--shadow-widget, 0 2px 8px rgba(0, 0, 0, 0.18));
   transition: background-color 0.15s ease;
 }
 
 #cd-trang-chu-view .cd-shortcut-item:hover .cd-shortcut-icon-box {
-  border-color: var(--col-out-box);
   background-color: var(--col-sec-widget, var(--col-out-box));
   box-shadow: var(--shadow-widget, 0 2px 8px rgba(0, 0, 0, 0.18));
 }

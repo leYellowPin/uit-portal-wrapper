@@ -475,6 +475,24 @@
         if (!link.classList.contains('active')) link.tabIndex = 0;
       }
     });
+
+    // Hide a group heading when every link in that group is disabled.
+    nav.querySelectorAll('.nav-group').forEach((group) => {
+      let sibling = group.nextElementSibling;
+      let hasVisibleLink = false;
+      while (sibling && !sibling.classList.contains('nav-group')) {
+        if (
+          sibling.tagName === 'A' &&
+          !sibling.classList.contains('cd-nav-disabled') &&
+          !sibling.hidden
+        ) {
+          hasVisibleLink = true;
+          break;
+        }
+        sibling = sibling.nextElementSibling;
+      }
+      group.classList.toggle('cd-nav-disabled', !hasVisibleLink);
+    });
   };
 
   const renderSidebarIcons = () => {
@@ -1341,37 +1359,42 @@
     }
   };
 
+  const isWebviewActive = () =>
+    document.documentElement.classList.contains('uit-webview-active');
+
+  const getExternalWebview = () => document.getElementById('cd-external-webview');
+
   const bindWebviewNavControls = () => {
     const backBtn = document.getElementById('cd-webview-back-btn');
-    const reloadBtn = document.getElementById('cd-webview-reload-btn');
-    const homeBtn = document.getElementById('cd-webview-home-btn');
+    const forwardBtn = document.getElementById('cd-webview-forward-btn');
 
     if (backBtn && backBtn.dataset.bound !== '1') {
       backBtn.dataset.bound = '1';
       backBtn.addEventListener('click', () => {
-        const wv = document.getElementById('cd-external-webview');
-        if (wv && typeof wv.canGoBack === 'function' && wv.canGoBack()) {
-          wv.goBack();
-        } else {
-          window.__closeExternalWebview();
+        if (isWebviewActive()) {
+          const wv = getExternalWebview();
+          if (wv && typeof wv.canGoBack === 'function' && wv.canGoBack()) {
+            wv.goBack();
+          } else {
+            window.__closeExternalWebview?.();
+          }
+          return;
         }
+        if (window.history.length > 1) window.history.back();
       });
     }
 
-    if (reloadBtn && reloadBtn.dataset.bound !== '1') {
-      reloadBtn.dataset.bound = '1';
-      reloadBtn.addEventListener('click', () => {
-        const wv = document.getElementById('cd-external-webview');
-        if (wv && typeof wv.reload === 'function') {
-          wv.reload();
+    if (forwardBtn && forwardBtn.dataset.bound !== '1') {
+      forwardBtn.dataset.bound = '1';
+      forwardBtn.addEventListener('click', () => {
+        if (isWebviewActive()) {
+          const wv = getExternalWebview();
+          if (wv && typeof wv.canGoForward === 'function' && wv.canGoForward()) {
+            wv.goForward();
+          }
+          return;
         }
-      });
-    }
-
-    if (homeBtn && homeBtn.dataset.bound !== '1') {
-      homeBtn.dataset.bound = '1';
-      homeBtn.addEventListener('click', () => {
-        window.__closeExternalWebview();
+        window.history.forward();
       });
     }
   };
@@ -1398,6 +1421,11 @@
       if (refreshBtn && refreshBtn.dataset.refreshBound !== '1') {
         refreshBtn.dataset.refreshBound = '1';
         refreshBtn.addEventListener('click', () => {
+          if (isWebviewActive()) {
+            const wv = getExternalWebview();
+            if (wv && typeof wv.reload === 'function') wv.reload();
+            return;
+          }
           if (window.__clearHoSoRscCache) window.__clearHoSoRscCache();
           showBootCurtain(true);
           requestAnimationFrame(() => window.location.reload());
@@ -1409,6 +1437,19 @@
         localStorage.setItem('uit_sidebar_hidden', isSidebarHidden ? '1' : '0');
         syncShellToggles();
       });
+
+      const helpBtn = document.getElementById('cd-help-btn');
+      if (helpBtn && helpBtn.dataset.bound !== '1') {
+        helpBtn.dataset.bound = '1';
+        helpBtn.addEventListener('click', () => {
+          if (isWebviewActive()) window.__closeExternalWebview?.();
+          if (typeof window.__navigateAndSelectTab === 'function') {
+            window.__navigateAndSelectTab('/sinh-vien/ho-tro', null);
+          } else {
+            window.location.href = '/sinh-vien/ho-tro';
+          }
+        });
+      }
     }
 
     bindWebviewNavControls();
@@ -1650,12 +1691,12 @@
     if (!versionEl) return;
     const portalVer = detectPortalVersion();
     const rawAppVer = window.__UIT_APP_VERSION__ || '1.0.0';
-    const appVer = `v${String(rawAppVer).replace(/^v/i, '')}`;
-    const versionText = portalVer
-      ? `Phiên bản ${portalVer} | ${appVer}`
-      : `Phiên bản ${appVer}`;
+    const appVer = String(rawAppVer).replace(/^v/i, '');
+    const versionText = `Phiên bản ${appVer}`;
     versionEl.textContent = versionText;
-    versionEl.title = versionText;
+    versionEl.title = portalVer
+      ? `Phiên bản ${appVer} • Cổng thông tin ${portalVer}`
+      : versionText;
   };
 
   // 8. Profile state & /trang-chu card controls

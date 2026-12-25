@@ -29,9 +29,9 @@
   --col-titlebar-overlay-symbol: var(--col-titlebar-btn-text);
 
   /* Titlebar Search Bar */
-  --col-titlebar-search-bg: transparent;
-  --col-titlebar-search-hover-bg: color-mix(in srgb, var(--col-head-text) 10%, transparent);
-  --col-titlebar-search-focus-bg: color-mix(in srgb, var(--col-head-text) 14%, transparent);
+  --col-titlebar-search-bg: color-mix(in srgb, var(--col-head-text) 8%, transparent);
+  --col-titlebar-search-hover-bg: color-mix(in srgb, var(--col-head-text) 11%, transparent);
+  --col-titlebar-search-focus-bg: color-mix(in srgb, var(--col-head-text) 13%, transparent);
   --col-titlebar-search-text: var(--col-sec-text);
   --col-titlebar-search-hover-text: var(--col-head-text);
   --col-titlebar-search-focus-text: var(--col-hi-text);
@@ -118,9 +118,9 @@
   --col-titlebar-overlay-symbol: var(--col-titlebar-btn-text);
 
   /* Titlebar Search Bar */
-  --col-titlebar-search-bg: transparent;
-  --col-titlebar-search-hover-bg: color-mix(in srgb, var(--col-head-text) 10%, transparent);
-  --col-titlebar-search-focus-bg: color-mix(in srgb, var(--col-head-text) 14%, transparent);
+  --col-titlebar-search-bg: color-mix(in srgb, var(--col-head-text) 8%, transparent);
+  --col-titlebar-search-hover-bg: color-mix(in srgb, var(--col-head-text) 11%, transparent);
+  --col-titlebar-search-focus-bg: color-mix(in srgb, var(--col-head-text) 13%, transparent);
   --col-titlebar-search-text: var(--col-sec-text);
   --col-titlebar-search-hover-text: var(--col-head-text);
   --col-titlebar-search-focus-text: var(--col-hi-text);

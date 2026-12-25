@@ -1,5 +1,5 @@
 #cd-trang-chu-view {
-  padding: 24px 32px;
+  padding: 26px 30px 32px;
   font-family: 'Segoe UI', system-ui, sans-serif;
   user-select: none;
   -moz-user-select: none;
@@ -8,14 +8,17 @@
 
 /* Top User Profile & Overview Card */
 #cd-user-card {
+  position: relative;
   background-color: var(--col-pri-box);
-  border: 1px solid var(--col-out-box);
-  border-radius: 12px;
-  padding: 24px;
+  border: 1px solid color-mix(in srgb, var(--col-out-box) 82%, var(--col-accent, var(--col--accent)) 18%);
+  border-radius: 16px;
+  padding: 26px;
   margin-bottom: 24px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 22px;
+  box-shadow: var(--shadow-widget, none);
+  overflow: hidden;
 }
 
 #cd-user-top {
@@ -54,7 +57,8 @@
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
-  border: 2px solid var(--col-out-box);
+  border: 2px solid color-mix(in srgb, var(--col-accent, var(--col--accent)) 55%, var(--col-out-box));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--col-accent, var(--col--accent)) 12%, transparent);
   background-color: var(--col-sec-box);
   object-position: 0 0;
 }
@@ -131,9 +135,9 @@
 }
 
 .cd-user-stat-card {
-  background-color: var(--col-sec-box);
+  background-color: color-mix(in srgb, var(--col-sec-box) 78%, transparent);
   border: 1px solid var(--col-out-box);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 18px;
   display: flex;
   flex-direction: column;
@@ -145,11 +149,16 @@
   text-decoration: none;
   color: inherit;
   outline: none;
-  transition: border-color 0.16s ease, background-color 0.16s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .cd-user-stat-card.is-link {
   cursor: pointer;
+}
+
+.cd-user-stat-card.is-link:hover {
+  background-color: var(--col-sec-box);
+  box-shadow: var(--shadow-widget, none);
 }
 
 .cd-user-stat-card.is-link:focus-visible {
@@ -303,13 +312,16 @@
 .cd-stat-card {
   background-color: var(--col-pri-box);
   border: 1px solid var(--col-out-box);
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 20px;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
   gap: 8px;
+  box-shadow: var(--shadow-widget, none);
+  transition: border-color 0.16s ease;
 }
+
 
 .cd-stat-card h4 {
   margin: 0;
@@ -338,10 +350,11 @@
 .cd-widget {
   background-color: var(--col-pri-box);
   border: 1px solid var(--col-out-box);
-  border-radius: 12px;
+  border-radius: 14px;
   max-height: 343px;
   overflow-x: hidden;
   overflow-y: auto;
+  box-shadow: var(--shadow-widget, none);
 }
 
 .cd-widget::-webkit-scrollbar {
@@ -356,7 +369,7 @@
 .cd-widget h3 {
   margin: 0;
   padding: 16px 20px;
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: 600;
   color: var(--col-head-text);
   border-bottom: 1px solid var(--col-out-box);
@@ -388,7 +401,11 @@
   overflow: visible;
   margin-bottom: 24px;
   cursor: pointer;
-  transition: border-color 0.16s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+#cd-widget-schedule:hover {
+  box-shadow: var(--shadow-widget, none);
 }
 
 #cd-widget-schedule:focus-visible {
@@ -773,7 +790,6 @@
 }
 
 .cd-shortcut-item:hover .cd-shortcut-icon-box {
-  border-color: var(--col-accent, var(--col--accent));
   background-color: color-mix(in srgb, var(--col-accent, var(--col--accent)) 12%, var(--col-sec-box));
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.26);
 }
