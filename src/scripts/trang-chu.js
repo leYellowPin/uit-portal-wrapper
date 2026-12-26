@@ -117,6 +117,261 @@
     return { title, value, desc, progress };
   };
 
+const GPA_SCALE_OPTIONS = [
+    { value: '10', label: 'Thang điểm 10' },
+    { value: '100', label: 'Thang điểm 100' },
+    { value: '4', label: 'Thang điểm 4' },
+    { value: 'letter', label: 'Thang điểm chữ' }
+  ];
+
+  // Bảng mốc quy đổi tham khảo (chỉnh lại cho khớp quy chế hiện hành của UIT nếu khác)
+// Bảng xếp loại và thang điểm tương ứng (cận dưới bao gồm, cận trên không bao gồm)
+const GPA_CONVERSION_TABLE = [
+    { min: 9.0, gpa4: 4.0, letter: 'A+' }, // Xuất sắc (9,0 đến 10,0)
+    { min: 8.0, gpa4: 3.5, letter: 'A' },  // Giỏi (8,0 đến cận 9,0)
+    { min: 7.0, gpa4: 3.0, letter: 'B+' }, // Khá (7,0 đến cận 8,0)
+    { min: 6.0, gpa4: 2.5, letter: 'B' },  // Trung bình khá (6,0 đến cận 7,0)
+    { min: 5.0, gpa4: 2.0, letter: 'C' },  // Trung bình (5,0 đến cận 6,0)
+    { min: 4.0, gpa4: 1.5, letter: 'D+' }, // Yếu (4,0 đến cận 5,0)
+    { min: 3.0, gpa4: 1.0, letter: 'D' },  // Kém (3,0 đến cận 4,0)
+    { min: 0.0, gpa4: 0.0, letter: 'F' }   // Dưới 3,0
+  ];
+
+  const getSavedGpaScale = () => {
+    try {
+      const saved = localStorage.getItem(GPA_SCALE_STORAGE_KEY);
+      if (GPA_SCALE_OPTIONS.some((opt) => opt.value === saved)) {
+        return saved;
+      }
+    } catch {}
+    return '10';
+  };
+
+  const saveGpaScale = (scale) => {
+    if (!GPA_SCALE_OPTIONS.some((opt) => opt.value === scale)) return;
+    try {
+      localStorage.setItem(GPA_SCALE_STORAGE_KEY, scale);
+    } catch {}
+  };
+
+  const parseGpa10 = (rawValue) => {
+    const cleaned = String(rawValue ?? '')
+      .replace(/\u00A0/g, ' ')
+      .trim()
+      .replace(',', '.');
+    if (!cleaned || cleaned === '-' || cleaned === '--' || cleaned === '\u2014') {
+      return null;
+    }
+    const match = cleaned.match(/^([0-9]+(?:\.[0-9]+)?)(?:\s*\/\s*10(?:\.0+)?)?$/);
+    if (!match) return null;
+    const num = Number.parseFloat(match[1]);
+    if (!Number.isFinite(num) || num <= 0 || num > 10) return null;
+    return num;
+  };
+
+const convertGpaFrom10 = (gpa10, scale) => {
+    if (gpa10 === null) return null;
+    const score = Math.round(gpa10 * 100) / 100;
+    if (scale === '10') return score.toFixed(2);
+    if (scale === '100') return (score * 10).toFixed(1);
+    const tier =
+      GPA_CONVERSION_TABLE.find((row) => score >= row.min) ||
+      GPA_CONVERSION_TABLE[GPA_CONVERSION_TABLE.length - 1];
+    if (scale === '4') return tier.gpa4.toFixed(2);
+    return tier.letter;
+  };
+
+const formatGpaDisplay = (rawValue, scale) => {
+    const gpa10 = parseGpa10(rawValue);
+    const converted = convertGpaFrom10(gpa10, scale);
+    const scaleHint =
+      scale === '10'
+        ? '/10.00'
+        : scale === '100'
+          ? '/100'
+          : scale === '4'
+            ? '/4.00'
+            : '';
+    return {
+      valueText: converted ?? '--',
+      scaleHint
+    };
+  };
+
+  const createGpaIconSvg = (type) => {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+
+    if (type === 'swap') {
+      [
+        'M8 3 4 7l4 4',
+        'M4 7h16',
+        'm16 21 4-4-4-4',
+        'M20 17H4'
+      ].forEach((d) => {
+        const path = document.createElementNS(svgNS, 'path');
+        path.setAttribute('d', d);
+        svg.appendChild(path);
+      });
+    } else {
+      svg.classList.add('cd-gpa-option-check');
+      const path = document.createElementNS(svgNS, 'path');
+      path.setAttribute('d', 'M5 13l4 4L19 7');
+      svg.appendChild(path);
+    }
+
+    return svg;
+  };
+
+  const closeAllGpaDropdowns = () => {
+    document.querySelectorAll('.cd-user-stat-card-wrap.is-menu-open').forEach((wrap) => {
+      wrap.classList.remove('is-menu-open');
+      wrap.querySelector('.cd-gpa-dropdown')?.classList.remove('is-open');
+      wrap.querySelector('.cd-gpa-convert-btn')?.setAttribute('aria-expanded', 'false');
+    });
+  };
+
+  const ensureGpaDropdownGlobalListeners = () => {
+    if (window.__uitGpaDropdownGlobalBound) return;
+    window.__uitGpaDropdownGlobalBound = true;
+
+    document.addEventListener('click', (e) => {
+      if (e.target instanceof Element && e.target.closest('.cd-gpa-converter')) return;
+      closeAllGpaDropdowns();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const openWrap = document.querySelector('.cd-user-stat-card-wrap.is-menu-open');
+      if (!openWrap) return;
+      closeAllGpaDropdowns();
+      openWrap.querySelector('.cd-gpa-convert-btn')?.focus();
+    });
+  };
+
+  const wrapGpaStatCard = (card, item, valueEl) => {
+    ensureGpaDropdownGlobalListeners();
+
+    const wrap = document.createElement('div');
+    wrap.className = 'cd-user-stat-card-wrap';
+
+const valueRowEl = document.createElement('div');
+    valueRowEl.className = 'cd-gpa-value-row';
+
+    const scaleHintEl = document.createElement('span');
+    scaleHintEl.className = 'cd-gpa-scale-hint';
+
+    if (valueEl && valueEl.parentNode) {
+      valueEl.parentNode.insertBefore(valueRowEl, valueEl);
+      valueRowEl.appendChild(valueEl);
+      valueRowEl.appendChild(scaleHintEl);
+    }
+
+    const converter = document.createElement('div');
+    converter.className = 'cd-gpa-converter';
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'cd-gpa-convert-btn';
+    toggleBtn.setAttribute('aria-haspopup', 'listbox');
+    toggleBtn.setAttribute('aria-expanded', 'false');
+    toggleBtn.setAttribute('aria-controls', 'cd-gpa-scale-menu');
+    toggleBtn.setAttribute('aria-label', 'Đổi thang điểm GPA');
+    toggleBtn.title = 'Đổi thang điểm GPA';
+    toggleBtn.appendChild(createGpaIconSvg('swap'));
+
+    const menu = document.createElement('div');
+    menu.id = 'cd-gpa-scale-menu';
+    menu.className = 'cd-gpa-dropdown';
+    menu.setAttribute('role', 'listbox');
+    menu.setAttribute('aria-label', 'Chọn thang điểm GPA');
+
+    const optionButtons = [];
+
+    const setOpen = (open) => {
+      wrap.classList.toggle('is-menu-open', open);
+      menu.classList.toggle('is-open', open);
+      toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+
+    const applyScale = (scale) => {
+      const { valueText, scaleHint } = formatGpaDisplay(item.value, scale);
+      if (valueEl) valueEl.textContent = valueText;
+
+if (scaleHint) {
+        scaleHintEl.textContent = scaleHint;
+        scaleHintEl.hidden = false;
+        scaleHintEl.title =
+          scale === '10'
+            ? 'GPA trên thang điểm 10'
+            : scale === '100'
+              ? 'Quy đổi từ GPA thang 10 sang thang 100'
+              : 'Quy đổi tham khảo từ GPA thang 10';
+      } else {
+        scaleHintEl.textContent = '';
+        scaleHintEl.hidden = true;
+        scaleHintEl.removeAttribute('title');
+      }
+
+      optionButtons.forEach((btn) => {
+        const isActive = btn.dataset.scale === scale;
+        btn.classList.toggle('is-active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+    };
+
+    GPA_SCALE_OPTIONS.forEach((opt) => {
+      const optBtn = document.createElement('button');
+      optBtn.type = 'button';
+      optBtn.className = 'cd-gpa-option';
+      optBtn.dataset.scale = opt.value;
+      optBtn.setAttribute('role', 'option');
+      optBtn.setAttribute('aria-selected', 'false');
+
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = opt.label;
+
+      optBtn.appendChild(labelSpan);
+      optBtn.appendChild(createGpaIconSvg('check'));
+
+      optBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        saveGpaScale(opt.value);
+        applyScale(opt.value);
+        setOpen(false);
+        toggleBtn.focus();
+      });
+
+      optionButtons.push(optBtn);
+      menu.appendChild(optBtn);
+    });
+
+    toggleBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const willOpen = !menu.classList.contains('is-open');
+      closeAllGpaDropdowns();
+      setOpen(willOpen);
+    });
+
+    converter.appendChild(toggleBtn);
+    converter.appendChild(menu);
+
+    wrap.appendChild(card);
+    wrap.appendChild(converter);
+
+    applyScale(getSavedGpaScale());
+    return wrap;
+  };
+
   const renderUserStats = (statsList) => {
     const container = document.getElementById('cd-user-stats');
     const template = document.getElementById('cd-user-stat-card-template');
@@ -154,7 +409,9 @@
         }
       }
 
-      const linkConfig = resolveUserStatLink(normalizeText(item.title));
+      const normTitle = normalizeText(item.title);
+      const isGpaCard = normTitle.includes('gpa tich luy');
+      const linkConfig = resolveUserStatLink(normTitle);
       if (card && linkConfig) {
         card.classList.add('is-link');
         card.href = linkConfig.href;
@@ -172,7 +429,11 @@
         card.querySelector('.cd-link-arrow')?.remove();
       }
 
-      container.appendChild(fragment);
+      if (card && isGpaCard) {
+        container.appendChild(wrapGpaStatCard(card, item, valueEl));
+      } else {
+        container.appendChild(fragment);
+      }
     });
   };
 
