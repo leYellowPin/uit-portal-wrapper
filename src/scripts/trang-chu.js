@@ -117,16 +117,16 @@
     return { title, value, desc, progress };
   };
 
-const GPA_SCALE_STORAGE_KEY = 'uit_gpa_scale';
-  const GPA_SCALE_OPTIONS = [
-    { value: '10', label: 'Thang 10' },
-    { value: '4', label: 'Thang 4' },
-    { value: 'letter', label: 'Thang chữ' }
+const GPA_SCALE_OPTIONS = [
+    { value: '10', label: 'Thang điểm 10' },
+    { value: '100', label: 'Thang điểm 100' },
+    { value: '4', label: 'Thang điểm 4' },
+    { value: 'letter', label: 'Thang điểm chữ' }
   ];
 
   // Bảng mốc quy đổi tham khảo (chỉnh lại cho khớp quy chế hiện hành của UIT nếu khác)
 // Bảng xếp loại và thang điểm tương ứng (cận dưới bao gồm, cận trên không bao gồm)
-  const GPA_CONVERSION_TABLE = [
+const GPA_CONVERSION_TABLE = [
     { min: 9.0, gpa4: 4.0, letter: 'A+' }, // Xuất sắc (9,0 đến 10,0)
     { min: 8.0, gpa4: 3.5, letter: 'A' },  // Giỏi (8,0 đến cận 9,0)
     { min: 7.0, gpa4: 3.0, letter: 'B+' }, // Khá (7,0 đến cận 8,0)
@@ -169,10 +169,11 @@ const GPA_SCALE_STORAGE_KEY = 'uit_gpa_scale';
     return num;
   };
 
-  const convertGpaFrom10 = (gpa10, scale) => {
+const convertGpaFrom10 = (gpa10, scale) => {
     if (gpa10 === null) return null;
     const score = Math.round(gpa10 * 100) / 100;
     if (scale === '10') return score.toFixed(2);
+    if (scale === '100') return (score * 10).toFixed(1);
     const tier =
       GPA_CONVERSION_TABLE.find((row) => score >= row.min) ||
       GPA_CONVERSION_TABLE[GPA_CONVERSION_TABLE.length - 1];
@@ -180,10 +181,17 @@ const GPA_SCALE_STORAGE_KEY = 'uit_gpa_scale';
     return tier.letter;
   };
 
-  const formatGpaDisplay = (rawValue, scale) => {
+const formatGpaDisplay = (rawValue, scale) => {
     const gpa10 = parseGpa10(rawValue);
     const converted = convertGpaFrom10(gpa10, scale);
-    const scaleHint = scale === '10' ? '/10.00' : scale === '4' ? '/4.00' : '';
+    const scaleHint =
+      scale === '10'
+        ? '/10.00'
+        : scale === '100'
+          ? '/100'
+          : scale === '4'
+            ? '/4.00'
+            : '';
     return {
       valueText: converted ?? '--',
       scaleHint
@@ -297,13 +305,15 @@ const valueRowEl = document.createElement('div');
       const { valueText, scaleHint } = formatGpaDisplay(item.value, scale);
       if (valueEl) valueEl.textContent = valueText;
 
-      if (scaleHint) {
+if (scaleHint) {
         scaleHintEl.textContent = scaleHint;
         scaleHintEl.hidden = false;
         scaleHintEl.title =
-          scale === '4'
-            ? 'Quy đổi tham khảo từ GPA thang 10'
-            : 'GPA trên thang điểm 10';
+          scale === '10'
+            ? 'GPA trên thang điểm 10'
+            : scale === '100'
+              ? 'Quy đổi từ GPA thang 10 sang thang 100'
+              : 'Quy đổi tham khảo từ GPA thang 10';
       } else {
         scaleHintEl.textContent = '';
         scaleHintEl.hidden = true;
