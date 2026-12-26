@@ -208,6 +208,185 @@
       }
     });
   };
+  const copyTextToClipboard = async (text) => {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Fallback bên dưới nếu trình duyệt chặn quyền clipboard
+      }
+    }
+
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
+    document.body.appendChild(textarea);
+    textarea.select();
+
+    try {
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      textarea.remove();
+    }
+  };
+
+  const createMssvIconContainer = () => {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const wrap = document.createElement('span');
+    wrap.className = 'cd-mssv-icon';
+    wrap.setAttribute('aria-hidden', 'true');
+
+    const copySvg = document.createElementNS(svgNS, 'svg');
+    copySvg.setAttribute('viewBox', '0 0 24 24');
+    copySvg.setAttribute('fill', 'none');
+    copySvg.setAttribute('stroke', 'currentColor');
+    copySvg.setAttribute('stroke-width', '2');
+    copySvg.setAttribute('stroke-linecap', 'square');
+    copySvg.setAttribute('stroke-linejoin', 'miter');
+    copySvg.setAttribute('aria-hidden', 'true');
+    copySvg.classList.add('cd-mssv-icon-copy');
+
+    const frontRect = document.createElementNS(svgNS, 'rect');
+    frontRect.setAttribute('x', '8');
+    frontRect.setAttribute('y', '3');
+    frontRect.setAttribute('width', '12');
+    frontRect.setAttribute('height', '14');
+
+    const backSheet = document.createElementNS(svgNS, 'path');
+    backSheet.setAttribute('d', 'M4 8v13h12');
+
+    copySvg.appendChild(frontRect);
+    copySvg.appendChild(backSheet);
+
+    const checkSvg = document.createElementNS(svgNS, 'svg');
+    checkSvg.setAttribute('viewBox', '0 0 24 24');
+    checkSvg.setAttribute('fill', 'none');
+    checkSvg.setAttribute('stroke', 'currentColor');
+    checkSvg.setAttribute('stroke-width', '2.2');
+    checkSvg.setAttribute('stroke-linecap', 'square');
+    checkSvg.setAttribute('stroke-linejoin', 'miter');
+    checkSvg.setAttribute('aria-hidden', 'true');
+    checkSvg.classList.add('cd-mssv-icon-check');
+
+    const checkPath = document.createElementNS(svgNS, 'path');
+    checkPath.setAttribute('d', 'M5 13l4.5 4.5L19 7');
+
+    checkSvg.appendChild(checkPath);
+
+    wrap.appendChild(copySvg);
+    wrap.appendChild(checkSvg);
+    return wrap;
+  };
+
+  const bindCopyMssv = () => {
+    const metaContainer = document.getElementById('cd-user-meta');
+    if (!metaContainer || metaContainer.dataset.copyMssvBound === '1') return;
+    metaContainer.dataset.copyMssvBound = '1';
+
+    const MSSV_REGEX = /^\d{7,10}$/;
+    const copiedTimers = new WeakMap();
+
+    const getMssvPill = (target) => {
+      if (!(target instanceof Element)) return null;
+      const pill = target.closest('.cd-user-meta-pill');
+      if (!pill || !metaContainer.contains(pill)) return null;
+      const text = (pill.dataset.mssv || pill.textContent || '').trim();
+      return MSSV_REGEX.test(text) ? pill : null;
+    };
+
+    const syncMssvPills = () => {
+      metaContainer.querySelectorAll('.cd-user-meta-pill').forEach((pill) => {
+        const text = (pill.textContent || '').trim();
+        const isMssv = MSSV_REGEX.test(text);
+        const isFaculty = normalizeText(text).startsWith('khoa ');
+
+        pill.classList.toggle('is-meta-hidden', isFaculty);
+        if (isFaculty) {
+          pill.setAttribute('aria-hidden', 'true');
+        } else {
+          pill.removeAttribute('aria-hidden');
+        }
+
+        if (isMssv) {
+          const alreadyReady =
+            pill.classList.contains('is-copyable') &&
+            pill.dataset.mssv === text &&
+            pill.querySelector('.cd-mssv-icon');
+          if (alreadyReady) return;
+
+          pill.classList.add('is-copyable');
+          pill.dataset.mssv = text;
+          pill.setAttribute('role', 'button');
+          pill.setAttribute('tabindex', '0');
+          pill.setAttribute('title', 'Nhấp để sao chép MSSV');
+          pill.setAttribute('aria-label', `Sao chép mã số sinh viên ${text}`);
+
+          if (!pill.querySelector('.cd-mssv-icon')) {
+            pill.appendChild(createMssvIconContainer());
+          }
+        } else if (pill.classList.contains('is-copyable')) {
+          pill.classList.remove('is-copyable', 'is-copied');
+          pill.querySelector('.cd-mssv-icon')?.remove();
+          delete pill.dataset.mssv;
+          pill.removeAttribute('role');
+          pill.removeAttribute('tabindex');
+          pill.removeAttribute('title');
+          pill.removeAttribute('aria-label');
+        }
+      });
+    };
+
+    const triggerCopy = async (pill) => {
+      const mssv = (pill.dataset.mssv || pill.textContent || '').trim();
+      if (!MSSV_REGEX.test(mssv)) return;
+
+      const ok = await copyTextToClipboard(mssv);
+      if (!ok) return;
+
+      pill.classList.add('is-copied');
+
+      const prevTimer = copiedTimers.get(pill);
+      if (prevTimer) clearTimeout(prevTimer);
+      copiedTimers.set(
+        pill,
+        setTimeout(() => {
+          pill.classList.remove('is-copied');
+        }, 1500)
+      );
+    };
+
+    metaContainer.addEventListener('click', (e) => {
+      const pill = getMssvPill(e.target);
+      if (!pill) return;
+      e.preventDefault();
+      triggerCopy(pill);
+    });
+
+    metaContainer.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const pill = getMssvPill(e.target);
+      if (!pill) return;
+      e.preventDefault();
+      triggerCopy(pill);
+    });
+
+    syncMssvPills();
+
+    if (window.__uitMssvMetaObserver) {
+      window.__uitMssvMetaObserver.disconnect();
+    }
+    const observer = new MutationObserver(() => syncMssvPills());
+    observer.observe(metaContainer, {
+      childList: true,
+      subtree: true,
+      characterData: true
+    });
+    window.__uitMssvMetaObserver = observer;
+  };
 
   const WEEKDAYS_VI = [
     'Chủ Nhật',
@@ -963,6 +1142,7 @@
       }
       window.__syncGradeLootboxButton?.();
       bindScheduleWidgetLink();
+      bindCopyMssv();
 
       let gpaTichLuy = null;
       let tcTichLuy = null;
