@@ -18,7 +18,11 @@
   flex-direction: column;
   gap: 22px;
   box-shadow: var(--shadow-widget, none);
-  overflow: hidden;
+  overflow: visible;
+}
+
+#cd-user-card:has(.cd-user-stat-card-wrap.is-menu-open) {
+  z-index: 20;
 }
 
 #cd-user-top {
